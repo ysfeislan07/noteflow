@@ -83,6 +83,15 @@ function NoteEditorCanvas({
     return () => onEditorReady(null);
   }, [editor, onEditorReady]);
 
+  // Sync remote content updates (e.g. from phone) when editor is not focused
+  useEffect(() => {
+    if (!editor || editor.isFocused) return;
+    const currentHtml = editor.getHTML();
+    if (note.content !== currentHtml) {
+      editor.commands.setContent(note.content, { emitUpdate: false });
+    }
+  }, [editor, note.content]);
+
   return (
     <motion.div
       key={note.id}

@@ -8,6 +8,8 @@ import {
 import type { Note, SaveStatus } from '../types/note';
 
 const SAVE_DEBOUNCE_MS = 450;
+const SYNC_POLL_INTERVAL_MS = 3000;
+const LOCAL_EDIT_GRACE_MS = 2000;
 
 export function useNotesApi(
   workspaceKey: string | null,
@@ -23,9 +25,25 @@ export function useNotesApi(
   const pendingPatchesRef = useRef<
     Map<string, Partial<Pick<Note, 'title' | 'content'>>>
   >(new Map());
+  const lastLocalEditAtRef = useRef<Map<string, number>>(new Map());
 
   const applyLoadedNotes = useCallback((data: Note[]) => {
-    setNotes(data);
+    setNotes((prevNotes) => {
+      const prevMap = new Map(prevNotes.map((n) => [n.id, n]));
+      const now = Date.now();
+
+      return data.map((remoteNote) => {
+        const hasPending = pendingPatchesRef.current.has(remoteNote.id);
+        const lastEdit = lastLocalEditAtRef.current.get(remoteNote.id) ?? 0;
+        const recentlyEdited = now - lastEdit < LOCAL_EDIT_GRACE_MS;
+
+        if (hasPending || recentlyEdited) {
+          return prevMap.get(remoteNote.id) ?? remoteNote;
+        }
+        return remoteNote;
+      });
+    });
+
     setActiveNoteId((prev) => {
       if (prev && data.some((n) => n.id === prev)) return prev;
       return data[0]?.id ?? null;
@@ -51,11 +69,12 @@ export function useNotesApi(
     }
   }, [applyLoadedNotes, onError, workspaceKey]);
 
+  // Initial load
   useEffect(() => {
-    // Clear pending debounced saves when workspace changes
     saveTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
     saveTimersRef.current.clear();
     pendingPatchesRef.current.clear();
+    lastLocalEditAtRef.current.clear();
 
     if (!workspaceKey) {
       return;
@@ -91,6 +110,41 @@ export function useNotesApi(
     };
   }, [applyLoadedNotes, onError, workspaceKey]);
 
+  // Silent background auto-sync every 3s (when visible) + on window focus
+  useEffect(() => {
+    if (!workspaceKey) return;
+
+    let isSyncing = false;
+    const syncSilently = async () => {
+      if (isSyncing || document.visibilityState !== 'visible') return;
+      isSyncing = true;
+      try {
+        const data = await fetchNotes(undefined, workspaceKey);
+        applyLoadedNotes(data);
+      } catch {
+        // Silent background sync: ignore transient errors
+      } finally {
+        isSyncing = false;
+      }
+    };
+
+    const intervalId = window.setInterval(syncSilently, SYNC_POLL_INTERVAL_MS);
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void syncSilently();
+      }
+    };
+
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+    };
+  }, [applyLoadedNotes, workspaceKey]);
+
   useEffect(() => {
     const timers = saveTimersRef.current;
     return () => {
@@ -119,6 +173,8 @@ export function useNotesApi(
   const updateNote = useCallback(
     (id: string, patch: Partial<Pick<Note, 'title' | 'content'>>) => {
       if (!workspaceKey) return;
+
+      lastLocalEditAtRef.current.set(id, Date.now());
 
       // Optimistic local state update for responsive typing
       setNotes((prev) =>
@@ -151,6 +207,7 @@ export function useNotesApi(
 
         try {
           const updated = await updateNoteApi(id, payload);
+          lastLocalEditAtRef.current.set(id, Date.now());
           setNotes((prev) =>
             prev.map((note) =>
               note.id === id ? { ...note, updatedAt: updated.updatedAt } : note
@@ -179,6 +236,7 @@ export function useNotesApi(
         saveTimersRef.current.delete(id);
       }
       pendingPatchesRef.current.delete(id);
+      lastLocalEditAtRef.current.delete(id);
 
       try {
         await deleteNoteApi(id);
