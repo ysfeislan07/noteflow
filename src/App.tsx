@@ -11,7 +11,7 @@ function prepareHtmlForGoogleDocs(html: string): string {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
 
-  // Convert Tiptap task lists into clean bullet items with Unicode checkboxes for Google Docs
+  // Convert Tiptap task lists into clean bullet items with Unicode checkboxes
   doc.querySelectorAll('ul[data-type="taskList"]').forEach((taskList) => {
     const cleanList = doc.createElement('ul');
     taskList.querySelectorAll(':scope > li').forEach((item) => {
@@ -23,6 +23,23 @@ function prepareHtmlForGoogleDocs(html: string): string {
       cleanList.appendChild(newLi);
     });
     taskList.replaceWith(cleanList);
+  });
+
+  // Unwrap <p> inside <li> so lists don't get extra blank lines in Docs/Sheets
+  doc.querySelectorAll('li > p').forEach((p) => {
+    const parent = p.parentElement;
+    if (!parent) return;
+    while (p.firstChild) {
+      parent.insertBefore(p.firstChild, p);
+    }
+    p.remove();
+  });
+
+  // Replace <p> with <div> so Google Docs/Sheets don't insert blank-line gaps between paragraphs
+  doc.querySelectorAll('p').forEach((p) => {
+    const div = doc.createElement('div');
+    div.innerHTML = p.innerHTML.trim() ? p.innerHTML : '<br>';
+    p.replaceWith(div);
   });
 
   return doc.body.innerHTML;

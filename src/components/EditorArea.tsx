@@ -138,7 +138,7 @@ export function EditorArea({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const plainText = activeEditor?.getText() ?? '';
+  const plainText = activeEditor?.getText({ blockSeparator: '\n' }) ?? '';
   const wordCount = plainText.trim() ? plainText.trim().split(/\s+/).length : 0;
   const charCount = plainText.length;
 
