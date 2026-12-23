@@ -1,0 +1,19 @@
+{
+  "name": "NOTEFLOW — Catatan Cepat Lokal",
+  "short_name": "NOTEFLOW",
+  "description": "Aplikasi web catatan cepat (scratchpad) untuk meeting & Zoom sebelum dirapikan ke Google Docs.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0A0A0C",
+  "theme_color": "#0A0A0C",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

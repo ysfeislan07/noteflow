@@ -1,0 +1,283 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Check,
+  FileText,
+  PanelLeftClose,
+  Plus,
+  QrCode,
+  Search,
+  Smartphone,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { Note } from '../types/note';
+import { formatRelativeTime } from '../utils/formatTime';
+
+interface SidebarProps {
+  notes: Note[];
+  activeNoteId: string | null;
+  isCollapsed: boolean;
+  onSelectNote: (id: string) => void;
+  onCreateNote: () => void;
+  onDeleteNote: (id: string) => void;
+  onToggleCollapse: () => void;
+  onOpenQrSync: () => void;
+}
+
+function stripHtml(html: string): string {
+  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function Sidebar({
+  notes,
+  activeNoteId,
+  isCollapsed,
+  onSelectNote,
+  onCreateNote,
+  onDeleteNote,
+  onToggleCollapse,
+  onOpenQrSync,
+}: SidebarProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredNotes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return notes;
+    return notes.filter((note) => {
+      const titleMatch = note.title.toLowerCase().includes(q);
+      const bodyMatch = stripHtml(note.content).toLowerCase().includes(q);
+      return titleMatch || bodyMatch;
+    });
+  }, [notes, searchQuery]);
+
+  const sidebarContent = (
+    <div className="flex h-full w-full flex-col md:w-64">
+      {/* Header */}
+      <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-[#1F1F24] px-4 pt-[env(safe-area-inset-top)]">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-[#6366F1]" />
+          <span className="text-xs font-semibold tracking-widest text-[#F4F4F5]">
+            NOTEFLOW
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          title="Tutup sidebar"
+          aria-label="Tutup sidebar"
+          className="rounded-md p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Primary Action + Quick Search */}
+      <div className="space-y-2.5 p-3">
+        <button
+          type="button"
+          onClick={onCreateNote}
+          className="flex w-full items-center justify-between rounded-lg bg-[#6366F1] px-3 py-2 text-xs font-medium text-[#F4F4F5] transition-colors hover:bg-[#5558E6] active:scale-[0.99]"
+        >
+          <span className="flex items-center gap-1.5">
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Note</span>
+          </span>
+          <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal text-[#E0E7FF] md:inline-block">
+            Alt+N
+          </kbd>
+        </button>
+
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#71717A]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari catatan..."
+            aria-label="Cari catatan"
+            className="w-full rounded-lg border border-[#1F1F24] bg-[#0A0A0C] py-1.5 pr-7 pl-8 text-xs text-[#F4F4F5] placeholder-[#71717A] transition-colors focus:border-[#6366F1]/60 focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              title="Bersihkan pencarian"
+              aria-label="Bersihkan pencarian"
+              className="absolute right-1.5 rounded p-0.5 text-[#71717A] hover:text-[#F4F4F5]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Notes List */}
+      <div className="flex-1 overflow-y-auto px-2 pb-4">
+        <div className="px-2 py-1 text-[11px] font-medium tracking-wider text-[#71717A] uppercase">
+          {searchQuery
+            ? `Hasil (${filteredNotes.length})`
+            : `Scratchpad (${notes.length})`}
+        </div>
+
+        {filteredNotes.length === 0 ? (
+          <p className="px-2.5 py-6 text-center text-xs text-[#71717A]">
+            {searchQuery
+              ? 'Tidak ada catatan yang cocok.'
+              : 'Belum ada catatan.'}
+          </p>
+        ) : (
+          <nav className="mt-1 space-y-0.5" aria-label="Daftar catatan">
+            <AnimatePresence initial={false}>
+              {filteredNotes.map((note) => {
+                const isActive = note.id === activeNoteId;
+                const isConfirming = confirmDeleteId === note.id;
+
+                return (
+                  <motion.div
+                    key={note.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.14 }}
+                    className={`group relative flex items-center rounded-lg transition-colors ${
+                      isActive
+                        ? 'bg-[#17171C] text-[#F4F4F5]'
+                        : 'text-[#A1A1AA] hover:bg-[#17171C]/60 hover:text-[#F4F4F5]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteId(null);
+                        onSelectNote(note.id);
+                      }}
+                      className="flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-2 text-left"
+                    >
+                      <FileText
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-colors ${
+                          isActive
+                            ? 'text-[#6366F1]'
+                            : 'text-[#71717A] group-hover:text-[#A1A1AA]'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-medium leading-snug">
+                          {note.title.trim() || 'Tanpa Judul'}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-[#71717A]">
+                          {formatRelativeTime(note.updatedAt)}
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Hover delete & inline lightweight confirmation */}
+                    <div className="flex shrink-0 items-center pr-1.5">
+                      {isConfirming ? (
+                        <div className="flex items-center gap-0.5 rounded-md border border-[#1F1F24] bg-[#111114] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteNote(note.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            title="Konfirmasi hapus"
+                            aria-label="Konfirmasi hapus catatan"
+                            className="rounded p-1 text-red-400 transition-colors hover:bg-red-500/15"
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            title="Batal"
+                            aria-label="Batal hapus"
+                            className="rounded p-1 text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteId(note.id);
+                          }}
+                          title="Hapus catatan"
+                          aria-label={`Hapus ${note.title.trim() || 'catatan'}`}
+                          className="rounded-md p-1.5 text-[#71717A] opacity-100 transition-opacity hover:bg-[#1F1F24] hover:text-red-400 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </nav>
+        )}
+      </div>
+
+      {/* Footer: Sync HP (QR) */}
+      <div className="shrink-0 border-t border-[#1F1F24] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={onOpenQrSync}
+          className="flex w-full items-center justify-between rounded-lg border border-[#1F1F24] bg-[#0A0A0C] px-3 py-2 text-xs text-[#A1A1AA] transition-colors hover:border-[#2E2E36] hover:bg-[#17171C] hover:text-[#F4F4F5]"
+        >
+          <span className="flex items-center gap-2">
+            <Smartphone className="h-3.5 w-3.5 text-[#6366F1]" />
+            <span>Buka di HP</span>
+          </span>
+          <QrCode className="h-3.5 w-3.5 text-[#71717A]" />
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <AnimatePresence initial={false}>
+      {!isCollapsed && (
+        <>
+          {/* Mobile Drawer (< md) */}
+          <motion.div
+            key="mobile-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={onToggleCollapse}
+            className="fixed inset-0 z-30 bg-black/60 md:hidden"
+            aria-hidden="true"
+          />
+          <motion.aside
+            key="mobile-drawer"
+            initial={{ x: '-100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '-100%' }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-y-0 left-0 z-40 h-dvh w-[82vw] max-w-[280px] border-r border-[#1F1F24] bg-[#111114] select-none md:hidden"
+          >
+            {sidebarContent}
+          </motion.aside>
+
+          {/* Desktop Collapsible Sidebar (>= md) */}
+          <motion.aside
+            key="desktop-sidebar"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 256, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="hidden h-full shrink-0 overflow-hidden border-r border-[#1F1F24] bg-[#111114] select-none md:block"
+          >
+            {sidebarContent}
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
