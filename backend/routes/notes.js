@@ -48,6 +48,27 @@ async function requireWorkspaceKey(req, res, next) {
 
 router.use(requireWorkspaceKey);
 
+// POST /api/notes/workspace/rotate
+router.post('/workspace/rotate', async (req, res, next) => {
+  try {
+    const oldWorkspaceKey = req.workspaceKey;
+    const newWorkspaceKey = `nf_${crypto.randomBytes(8).toString('hex')}`;
+
+    const [result] = await pool.execute(
+      'UPDATE notes SET workspace_key = ? WHERE workspace_key = ?',
+      [newWorkspaceKey, oldWorkspaceKey]
+    );
+
+    return res.json({
+      oldWorkspaceKey,
+      newWorkspaceKey,
+      movedCount: Number(result.affectedRows ?? 0),
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 // PUT /api/notes/folders/rename
 router.put('/folders/rename', async (req, res, next) => {
   try {

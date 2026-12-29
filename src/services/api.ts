@@ -113,6 +113,20 @@ export async function deleteFolderApi(folder: string): Promise<void> {
   );
 }
 
+export async function rotateWorkspaceKeyApi(): Promise<{
+  oldWorkspaceKey: string;
+  newWorkspaceKey: string;
+  movedCount: number;
+}> {
+  return request<{
+    oldWorkspaceKey: string;
+    newWorkspaceKey: string;
+    movedCount: number;
+  }>('/notes/workspace/rotate', {
+    method: 'POST',
+  });
+}
+
 export async function deleteNoteApi(id: string): Promise<void> {
   await request<{ message: string; id: string }>(
     `/notes/${encodeURIComponent(id)}`,

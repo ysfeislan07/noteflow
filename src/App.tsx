@@ -5,13 +5,17 @@ import { QrSyncModal } from './components/QrSyncModal';
 import { Sidebar } from './components/Sidebar';
 import { Toast, type ToastState } from './components/Toast';
 import { useNotesApi } from './hooks/useNotesApi';
+import { rotateWorkspaceKeyApi } from './services/api';
 import type { Note } from './types/note';
 import {
   sortFolders,
   type FolderSortOption,
   type NoteSortOption,
 } from './utils/sortNotes';
-import { resolveInitialWorkspaceKey } from './utils/workspaceKey';
+import {
+  resolveInitialWorkspaceKey,
+  saveStoredWorkspaceKey,
+} from './utils/workspaceKey';
 
 const SORT_PREFS_KEY = 'noteflow_sort_prefs_v1';
 const SIDEBAR_WIDTH_KEY = 'noteflow_sidebar_width_v1';
@@ -173,7 +177,9 @@ function extractUncheckedChecklist(html: string): {
 }
 
 export function App() {
-  const [workspaceKey] = useState<string>(() => resolveInitialWorkspaceKey());
+  const [workspaceKey, setWorkspaceKey] = useState<string>(() =>
+    resolveInitialWorkspaceKey()
+  );
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
@@ -301,6 +307,21 @@ export function App() {
     },
     [showToast]
   );
+
+  const handleRotateWorkspaceKey = useCallback(async () => {
+    try {
+      const { newWorkspaceKey } = await rotateWorkspaceKeyApi();
+      const saved = saveStoredWorkspaceKey(newWorkspaceKey);
+      setWorkspaceKey(saved);
+      showToast('Kode sync diperbarui — link lama sudah tidak aktif');
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memperbarui kode sync';
+      showToast(msg, 'error');
+      return false;
+    }
+  }, [showToast]);
 
   const handleCreateNote = useCallback(
     async (folder = '') => {
@@ -502,6 +523,7 @@ export function App() {
         workspaceKey={workspaceKey}
         onClose={() => setIsQrModalOpen(false)}
         onCopySyncLink={handleCopySyncLink}
+        onRotateWorkspaceKey={handleRotateWorkspaceKey}
       />
 
       <Toast toast={toast} />
