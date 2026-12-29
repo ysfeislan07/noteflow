@@ -384,11 +384,8 @@ export function EditorArea({
                 {saveStatus === 'saving' ? (
                   <>
                     <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#6366F1]" />
-                    <span className="truncate text-[#A1A1AA] sm:hidden">
-                      Menyimpan...
-                    </span>
-                    <span className="hidden truncate text-[#A1A1AA] sm:inline">
-                      Menyimpan ke DB...
+                    <span className="truncate text-[#A1A1AA]">
+                      Menyinkronkan...
                     </span>
                   </>
                 ) : saveStatus === 'error' ? (
@@ -398,17 +395,14 @@ export function EditorArea({
                       Gagal
                     </span>
                     <span className="hidden truncate text-red-400 sm:inline">
-                      Gagal menyimpan
+                      Gagal sinkronisasi
                     </span>
                   </>
                 ) : (
                   <>
                     <Check className="h-3 w-3 shrink-0 text-[#71717A]" />
-                    <span className="truncate text-[#71717A] sm:hidden">
-                      Tersimpan
-                    </span>
-                    <span className="hidden truncate text-[#71717A] sm:inline">
-                      Tersimpan di MySQL
+                    <span className="truncate text-[#71717A]">
+                      Tersinkronisasi
                     </span>
                   </>
                 )}
