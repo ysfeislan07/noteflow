@@ -436,7 +436,7 @@ export function Sidebar({
                       type="button"
                       onClick={() => toggleFolder(folder)}
                       aria-expanded={isExpanded}
-                      className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2.5 pl-2 text-left transition-all duration-150 md:group-hover:pr-1"
                     >
                       <ChevronRight
                         className={`h-3.5 w-3.5 shrink-0 text-[var(--nf-subtle)] transition-transform duration-150 ${
@@ -451,7 +451,7 @@ export function Sidebar({
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                         {folder}
                       </span>
-                      <span className="shrink-0 text-[11px] text-[var(--nf-subtle)]">
+                      <span className="shrink-0 text-[11px] tabular-nums text-[var(--nf-subtle)]">
                         {folderNotes.length}
                       </span>
                     </button>
@@ -468,9 +468,9 @@ export function Sidebar({
                       }}
                       title={`Buat catatan di ${folder}`}
                       aria-label={`Buat catatan baru di grup ${folder}`}
-                      className="mr-1 rounded-md p-1 text-[var(--nf-subtle)] opacity-100 transition-opacity hover:bg-[var(--nf-border)] hover:text-[var(--nf-text)] focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                      className="mr-1.5 flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md text-[var(--nf-subtle)] opacity-100 transition-all duration-150 hover:bg-[var(--nf-border)] hover:text-[var(--nf-text)] focus:mr-1.5 focus:w-6 focus:opacity-100 md:mr-0 md:w-0 md:opacity-0 md:group-hover:mr-1.5 md:group-hover:w-6 md:group-hover:opacity-100"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-3.5 w-3.5 shrink-0" />
                     </button>
                   </div>
 
