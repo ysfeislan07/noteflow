@@ -71,7 +71,7 @@ export function QrSyncModal({
                   id="qr-sync-title"
                   className="text-sm font-semibold text-[#F4F4F5]"
                 >
-                  Buka di HP
+                  Sync Other Device
                 </h2>
               </div>
 
@@ -98,8 +98,8 @@ export function QrSyncModal({
               </div>
 
               <p className="mt-4 text-center text-xs leading-relaxed text-[#A1A1AA]">
-                Scan QR dengan kamera HP untuk langsung menyinkronkan catatan
-                ini.
+                Scan QR atau salin link untuk langsung menyinkronkan catatan ini
+                di perangkat lain.
               </p>
             </div>
 

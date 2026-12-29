@@ -496,7 +496,7 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Footer: Sync HP (QR) */}
+      {/* Footer: Sync Other Device (QR) */}
       <div className="shrink-0 border-t border-[#1F1F24] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <button
           type="button"
@@ -505,7 +505,7 @@ export function Sidebar({
         >
           <span className="flex items-center gap-2">
             <Smartphone className="h-3.5 w-3.5 text-[#6366F1]" />
-            <span>Buka di HP</span>
+            <span>Sync Other Device</span>
           </span>
           <QrCode className="h-3.5 w-3.5 text-[#71717A]" />
         </button>
