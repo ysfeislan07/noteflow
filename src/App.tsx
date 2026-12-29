@@ -116,7 +116,6 @@ export function App() {
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [isFocusMode, setIsFocusMode] = useState(false);
-  const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
   const [noteSort, setNoteSort] = useState<NoteSortOption>(
     () => loadSortPrefs().noteSort
   );
@@ -140,13 +139,6 @@ export function App() {
     [notes, folderSort]
   );
 
-  const activeFolderFilter =
-    selectedFolder === 'ALL' ||
-    selectedFolder === 'NONE' ||
-    folders.includes(selectedFolder)
-      ? selectedFolder
-      : 'ALL';
-
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
@@ -167,16 +159,15 @@ export function App() {
     [showToast]
   );
 
-  const handleCreateNote = useCallback(async () => {
-    const defaultFolder =
-      activeFolderFilter !== 'ALL' && activeFolderFilter !== 'NONE'
-        ? activeFolderFilter
-        : '';
-    const created = await createNote(defaultFolder);
-    if (created && window.innerWidth < 768) {
-      setIsSidebarCollapsed(true);
-    }
-  }, [activeFolderFilter, createNote]);
+  const handleCreateNote = useCallback(
+    async (folder = '') => {
+      const created = await createNote(folder);
+      if (created && window.innerWidth < 768) {
+        setIsSidebarCollapsed(true);
+      }
+    },
+    [createNote]
+  );
 
   // Global shortcuts: Alt+N (New Note), Ctrl+\ (Focus Mode), Escape (Exit Focus Mode)
   useEffect(() => {
@@ -255,12 +246,10 @@ export function App() {
         notes={notes}
         activeNoteId={activeNoteId}
         folders={folders}
-        selectedFolder={activeFolderFilter}
         noteSort={noteSort}
         folderSort={folderSort}
         isCollapsed={isSidebarCollapsed || isFocusMode}
         onSelectNote={handleSelectNote}
-        onSelectFolder={setSelectedFolder}
         onChangeNoteSort={setNoteSort}
         onChangeFolderSort={setFolderSort}
         onCreateNote={handleCreateNote}

@@ -2,8 +2,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpDown,
   Check,
+  ChevronRight,
   FileText,
   Folder,
+  FolderOpen,
   PanelLeftClose,
   Plus,
   QrCode,
@@ -27,15 +29,13 @@ interface SidebarProps {
   notes: Note[];
   activeNoteId: string | null;
   folders: string[];
-  selectedFolder: string;
   noteSort: NoteSortOption;
   folderSort: FolderSortOption;
   isCollapsed: boolean;
   onSelectNote: (id: string) => void;
-  onSelectFolder: (folder: string) => void;
   onChangeNoteSort: (sort: NoteSortOption) => void;
   onChangeFolderSort: (sort: FolderSortOption) => void;
-  onCreateNote: () => void;
+  onCreateNote: (folder?: string) => void;
   onDeleteNote: (id: string) => void;
   onToggleCollapse: () => void;
   onOpenQrSync: () => void;
@@ -49,12 +49,10 @@ export function Sidebar({
   notes,
   activeNoteId,
   folders,
-  selectedFolder,
   noteSort,
   folderSort,
   isCollapsed,
   onSelectNote,
-  onSelectFolder,
   onChangeNoteSort,
   onChangeFolderSort,
   onCreateNote,
@@ -64,6 +62,7 @@ export function Sidebar({
 }: SidebarProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const sortMenuRef = useRef<HTMLDivElement>(null);
 
@@ -90,32 +89,133 @@ export function Sidebar({
     };
   }, [isSortMenuOpen]);
 
-  const hasUncategorized = useMemo(
-    () => notes.some((n) => !n.folder?.trim()),
-    [notes]
-  );
-
   const filteredNotes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const matched = notes.filter((note) => {
-      const noteFolder = note.folder?.trim() || '';
-      if (selectedFolder === 'NONE' && noteFolder !== '') return false;
-      if (
-        selectedFolder !== 'ALL' &&
-        selectedFolder !== 'NONE' &&
-        noteFolder !== selectedFolder
-      ) {
-        return false;
-      }
-
-      if (!q) return true;
-      const titleMatch = note.title.toLowerCase().includes(q);
-      const bodyMatch = stripHtml(note.content).toLowerCase().includes(q);
-      const folderMatch = noteFolder.toLowerCase().includes(q);
-      return titleMatch || bodyMatch || folderMatch;
-    });
+    const matched = q
+      ? notes.filter((note) => {
+          const noteFolder = note.folder?.trim() || '';
+          const titleMatch = note.title.toLowerCase().includes(q);
+          const bodyMatch = stripHtml(note.content).toLowerCase().includes(q);
+          const folderMatch = noteFolder.toLowerCase().includes(q);
+          return titleMatch || bodyMatch || folderMatch;
+        })
+      : notes;
     return sortNotes(matched, noteSort);
-  }, [notes, noteSort, searchQuery, selectedFolder]);
+  }, [notes, noteSort, searchQuery]);
+
+  const { groupedByFolder, ungroupedNotes } = useMemo(() => {
+    const grouped = new Map<string, Note[]>();
+    folders.forEach((f) => grouped.set(f, []));
+    const ungrouped: Note[] = [];
+
+    filteredNotes.forEach((note) => {
+      const f = note.folder?.trim();
+      if (f) {
+        const list = grouped.get(f);
+        if (list) {
+          list.push(note);
+        } else {
+          grouped.set(f, [note]);
+        }
+      } else {
+        ungrouped.push(note);
+      }
+    });
+
+    return { groupedByFolder: grouped, ungroupedNotes: ungrouped };
+  }, [filteredNotes, folders]);
+
+  const toggleFolder = (folder: string) => {
+    setExpandedFolders((prev) => ({
+      ...prev,
+      [folder]: !(prev[folder] ?? false),
+    }));
+  };
+
+  const renderNoteRow = (note: Note, indented = false) => {
+    const isActive = note.id === activeNoteId;
+    const isConfirming = confirmDeleteId === note.id;
+
+    return (
+      <div
+        key={note.id}
+        className={`group relative flex items-center rounded-lg transition-colors ${
+          indented ? 'pl-2' : ''
+        } ${
+          isActive
+            ? 'bg-[#17171C] text-[#F4F4F5]'
+            : 'text-[#A1A1AA] hover:bg-[#17171C]/60 hover:text-[#F4F4F5]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmDeleteId(null);
+            onSelectNote(note.id);
+          }}
+          className="flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-2 text-left"
+        >
+          <FileText
+            className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-colors ${
+              isActive
+                ? 'text-[#6366F1]'
+                : 'text-[#71717A] group-hover:text-[#A1A1AA]'
+            }`}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium leading-snug">
+              {note.title.trim() || 'Tanpa Judul'}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] text-[#71717A]">
+              {formatRelativeTime(note.updatedAt)}
+            </p>
+          </div>
+        </button>
+
+        {/* Hover delete & inline lightweight confirmation */}
+        <div className="flex shrink-0 items-center pr-1.5">
+          {isConfirming ? (
+            <div className="flex items-center gap-0.5 rounded-md border border-[#1F1F24] bg-[#111114] p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteNote(note.id);
+                  setConfirmDeleteId(null);
+                }}
+                title="Konfirmasi hapus"
+                aria-label="Konfirmasi hapus catatan"
+                className="rounded p-1 text-red-400 transition-colors hover:bg-red-500/15"
+              >
+                <Check className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(null)}
+                title="Batal"
+                aria-label="Batal hapus"
+                className="rounded p-1 text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmDeleteId(note.id);
+              }}
+              title="Hapus catatan"
+              aria-label={`Hapus ${note.title.trim() || 'catatan'}`}
+              className="rounded-md p-1.5 text-[#71717A] opacity-100 transition-opacity hover:bg-[#1F1F24] hover:text-red-400 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const sidebarContent = (
     <div className="flex h-full w-full flex-col md:w-64">
@@ -139,11 +239,11 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Primary Action + Quick Search + Group Filter */}
+      {/* Primary Action + Quick Search */}
       <div className="space-y-2.5 p-3">
         <button
           type="button"
-          onClick={onCreateNote}
+          onClick={() => onCreateNote('')}
           className="flex w-full items-center justify-between rounded-lg bg-[#6366F1] px-3 py-2 text-xs font-medium text-[#F4F4F5] transition-colors hover:bg-[#5558E6] active:scale-[0.99]"
         >
           <span className="flex items-center gap-1.5">
@@ -177,79 +277,15 @@ export function Sidebar({
             </button>
           )}
         </div>
-
-        {/* Group / Folder Filter Pills */}
-        {folders.length > 0 && (
-          <div
-            className="flex touch-pan-x items-center gap-1 overflow-x-auto pb-0.5"
-            role="tablist"
-            aria-label="Filter grup catatan"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedFolder === 'ALL'}
-              onClick={() => onSelectFolder('ALL')}
-              className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                selectedFolder === 'ALL'
-                  ? 'bg-[#6366F1]/18 text-[#818CF8]'
-                  : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
-              }`}
-            >
-              Semua
-            </button>
-
-            {folders.map((folder) => {
-              const active = selectedFolder === folder;
-              return (
-                <button
-                  key={folder}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onSelectFolder(folder)}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                    active
-                      ? 'bg-[#6366F1]/18 text-[#818CF8]'
-                      : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
-                  }`}
-                >
-                  <Folder className="h-2.5 w-2.5" />
-                  <span className="max-w-[96px] truncate">{folder}</span>
-                </button>
-              );
-            })}
-
-            {hasUncategorized && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedFolder === 'NONE'}
-                onClick={() => onSelectFolder('NONE')}
-                className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                  selectedFolder === 'NONE'
-                    ? 'bg-[#6366F1]/18 text-[#818CF8]'
-                    : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
-                }`}
-              >
-                Lainnya
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* Notes List */}
+      {/* Notes & Groups List */}
       <div className="flex-1 overflow-y-auto px-2 pb-4">
         <div className="flex items-center justify-between px-2 py-1">
           <span className="truncate text-[11px] font-medium tracking-wider text-[#71717A] uppercase">
             {searchQuery
               ? `Hasil (${filteredNotes.length})`
-              : selectedFolder === 'ALL'
-                ? `Scratchpad (${filteredNotes.length})`
-                : selectedFolder === 'NONE'
-                  ? `Lainnya (${filteredNotes.length})`
-                  : `${selectedFolder} (${filteredNotes.length})`}
+              : `Scratchpad (${filteredNotes.length})`}
           </span>
 
           <div className="relative" ref={sortMenuRef}>
@@ -335,110 +371,95 @@ export function Sidebar({
           <p className="px-2.5 py-6 text-center text-xs text-[#71717A]">
             {searchQuery
               ? 'Tidak ada catatan yang cocok.'
-              : 'Belum ada catatan di grup ini.'}
+              : 'Belum ada catatan.'}
           </p>
         ) : (
-          <nav className="mt-1 space-y-0.5" aria-label="Daftar catatan">
-            <AnimatePresence initial={false}>
-              {filteredNotes.map((note) => {
-                const isActive = note.id === activeNoteId;
-                const isConfirming = confirmDeleteId === note.id;
-                const noteFolder = note.folder?.trim();
+          <nav className="mt-1 space-y-1" aria-label="Daftar catatan">
+            {/* Folder Dropdowns */}
+            {Array.from(groupedByFolder.entries()).map(([folder, folderNotes]) => {
+              if (searchQuery && folderNotes.length === 0) return null;
+              const isExpanded = searchQuery
+                ? folderNotes.length > 0
+                : Boolean(expandedFolders[folder]);
+              const hasActiveChild = folderNotes.some(
+                (n) => n.id === activeNoteId
+              );
 
-                return (
-                  <motion.div
-                    key={note.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.14 }}
-                    className={`group relative flex items-center rounded-lg transition-colors ${
-                      isActive
-                        ? 'bg-[#17171C] text-[#F4F4F5]'
+              return (
+                <div key={folder} className="space-y-0.5">
+                  <div
+                    className={`group flex items-center rounded-lg transition-colors ${
+                      hasActiveChild && !isExpanded
+                        ? 'bg-[#17171C]/80 text-[#F4F4F5]'
                         : 'text-[#A1A1AA] hover:bg-[#17171C]/60 hover:text-[#F4F4F5]'
                     }`}
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        onSelectNote(note.id);
-                      }}
-                      className="flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-2 text-left"
+                      onClick={() => toggleFolder(folder)}
+                      aria-expanded={isExpanded}
+                      className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
                     >
-                      <FileText
-                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-colors ${
-                          isActive
-                            ? 'text-[#6366F1]'
-                            : 'text-[#71717A] group-hover:text-[#A1A1AA]'
+                      <ChevronRight
+                        className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-150 ${
+                          isExpanded ? 'rotate-90 text-[#A1A1AA]' : ''
                         }`}
                       />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium leading-snug">
-                          {note.title.trim() || 'Tanpa Judul'}
-                        </p>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#71717A]">
-                          <span className="shrink-0">
-                            {formatRelativeTime(note.updatedAt)}
-                          </span>
-                          {selectedFolder === 'ALL' && noteFolder && (
-                            <>
-                              <span>·</span>
-                              <span className="inline-flex min-w-0 items-center gap-1 truncate text-[#A1A1AA]/80">
-                                <Folder className="h-2.5 w-2.5 shrink-0 text-[#6366F1]/80" />
-                                <span className="truncate">{noteFolder}</span>
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                      {isExpanded ? (
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                      ) : (
+                        <Folder className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
+                        {folder}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-[#71717A]">
+                        {folderNotes.length}
+                      </span>
                     </button>
 
-                    {/* Hover delete & inline lightweight confirmation */}
-                    <div className="flex shrink-0 items-center pr-1.5">
-                      {isConfirming ? (
-                        <div className="flex items-center gap-0.5 rounded-md border border-[#1F1F24] bg-[#111114] p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDeleteNote(note.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            title="Konfirmasi hapus"
-                            aria-label="Konfirmasi hapus catatan"
-                            className="rounded p-1 text-red-400 transition-colors hover:bg-red-500/15"
-                          >
-                            <Check className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            title="Batal"
-                            aria-label="Batal hapus"
-                            className="rounded p-1 text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConfirmDeleteId(note.id);
-                          }}
-                          title="Hapus catatan"
-                          aria-label={`Hapus ${note.title.trim() || 'catatan'}`}
-                          className="rounded-md p-1.5 text-[#71717A] opacity-100 transition-opacity hover:bg-[#1F1F24] hover:text-red-400 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedFolders((prev) => ({
+                          ...prev,
+                          [folder]: true,
+                        }));
+                        onCreateNote(folder);
+                      }}
+                      title={`Buat catatan di ${folder}`}
+                      aria-label={`Buat catatan baru di grup ${folder}`}
+                      className="mr-1 rounded-md p-1 text-[#71717A] opacity-100 transition-opacity hover:bg-[#1F1F24] hover:text-[#F4F4F5] focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {isExpanded && (
+                      <motion.div
+                        key={`${folder}-items`}
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className="overflow-hidden border-l border-[#1F1F24] ml-3.5 pl-1 space-y-0.5"
+                      >
+                        {folderNotes.map((note) => renderNoteRow(note, false))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+
+            {/* Ungrouped Notes */}
+            {ungroupedNotes.length > 0 && (
+              <div className="space-y-0.5 pt-0.5">
+                {ungroupedNotes.map((note) => renderNoteRow(note, false))}
+              </div>
+            )}
           </nav>
         )}
       </div>
