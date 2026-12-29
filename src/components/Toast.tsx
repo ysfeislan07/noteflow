@@ -23,16 +23,16 @@ export function Toast({ toast }: ToastProps) {
           transition={{ duration: 0.18, ease: 'easeOut' }}
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-lg border bg-[#111114] px-3.5 py-2.5 text-xs font-medium shadow-lg ${
+          className={`fixed bottom-5 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-lg border bg-[var(--nf-surface)] px-3.5 py-2.5 text-xs font-medium shadow-lg ${
             isError
-              ? 'border-red-500/30 text-red-200'
-              : 'border-[#1F1F24] text-[#F4F4F5]'
+              ? 'border-red-500/40 text-red-500'
+              : 'border-[var(--nf-border)] text-[var(--nf-text)]'
           }`}
         >
           <span
             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
               isError
-                ? 'bg-red-500/20 text-red-400'
+                ? 'bg-red-500/20 text-red-500'
                 : 'bg-[#6366F1]/20 text-[#6366F1]'
             }`}
           >

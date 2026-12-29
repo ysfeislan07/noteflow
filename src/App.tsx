@@ -14,9 +14,22 @@ import { resolveInitialWorkspaceKey } from './utils/workspaceKey';
 
 const SORT_PREFS_KEY = 'noteflow_sort_prefs_v1';
 const SIDEBAR_WIDTH_KEY = 'noteflow_sidebar_width_v1';
+const THEME_STORAGE_KEY = 'noteflow_theme_v1';
 const DEFAULT_SIDEBAR_WIDTH = 256;
 export const MIN_SIDEBAR_WIDTH = 200;
 export const MAX_SIDEBAR_WIDTH = 460;
+
+type ThemeMode = 'dark' | 'light';
+
+function loadTheme(): ThemeMode {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'light'
+      ? 'light'
+      : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 
 function clampSidebarWidth(width: number): number {
   return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width));
@@ -179,6 +192,25 @@ export function App() {
     () => loadSortPrefs().folderSort
   );
   const [sidebarWidth, setSidebarWidth] = useState<number>(loadSidebarWidth);
+  const [theme, setTheme] = useState<ThemeMode>(loadTheme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0A0A0C' : '#FFFFFF');
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage error
+    }
+  }, [theme]);
 
   useEffect(() => {
     try {
@@ -304,7 +336,7 @@ export function App() {
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#0A0A0C] text-[#F4F4F5]">
+    <div className="flex h-dvh w-full overflow-hidden bg-[var(--nf-bg)] text-[var(--nf-text)]">
       <Sidebar
         notes={notes}
         activeNoteId={activeNoteId}
@@ -326,6 +358,7 @@ export function App() {
       <EditorArea
         note={activeNote}
         folders={folders}
+        theme={theme}
         isLoading={isLoading}
         connectionError={connectionError}
         isSidebarCollapsed={isSidebarCollapsed}
@@ -333,6 +366,9 @@ export function App() {
         saveStatus={saveStatus}
         onExpandSidebar={() => setIsSidebarCollapsed(false)}
         onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
+        onToggleTheme={() =>
+          setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+        }
         onUpdateNote={updateNote}
         onCopyNote={handleCopyNote}
         onCreateNote={handleCreateNote}

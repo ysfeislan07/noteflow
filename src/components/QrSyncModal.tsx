@@ -47,7 +47,7 @@ export function QrSyncModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
         >
           <motion.div
             key="qr-sync-card"
@@ -59,7 +59,7 @@ export function QrSyncModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="qr-sync-title"
-            className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-[#1F1F24] bg-[#111114] p-5 shadow-2xl sm:p-6"
+            className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-[var(--nf-border)] bg-[var(--nf-surface)] p-5 shadow-2xl sm:p-6"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-3">
@@ -69,7 +69,7 @@ export function QrSyncModal({
                 </span>
                 <h2
                   id="qr-sync-title"
-                  className="text-sm font-semibold text-[#F4F4F5]"
+                  className="text-sm font-semibold text-[var(--nf-text)]"
                 >
                   Sync Other Device
                 </h2>
@@ -79,7 +79,7 @@ export function QrSyncModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup modal QR"
-                className="rounded-md p-1 text-[#71717A] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+                className="rounded-md p-1 text-[var(--nf-subtle)] transition-colors hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -87,7 +87,7 @@ export function QrSyncModal({
 
             {/* QR Code */}
             <div className="mt-5 flex flex-col items-center">
-              <div className="rounded-xl bg-white p-3.5 shadow-sm">
+              <div className="rounded-xl border border-[var(--nf-border)] bg-white p-3.5 shadow-sm">
                 <QRCodeSVG
                   value={syncUrl}
                   size={176}
@@ -97,7 +97,7 @@ export function QrSyncModal({
                 />
               </div>
 
-              <p className="mt-4 text-center text-xs leading-relaxed text-[#A1A1AA]">
+              <p className="mt-4 text-center text-xs leading-relaxed text-[var(--nf-muted)]">
                 Scan QR atau salin link untuk langsung menyinkronkan catatan ini
                 di perangkat lain.
               </p>
@@ -105,13 +105,17 @@ export function QrSyncModal({
 
             {/* Localhost Notice */}
             {isLocalhost && (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#1F1F24] bg-[#0A0A0C] p-3 text-[11px] leading-relaxed text-[#A1A1AA]">
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-bg)] p-3 text-[11px] leading-relaxed text-[var(--nf-muted)]">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
                 <span>
-                  Saat mengakses lewat <code className="text-[#F4F4F5]">localhost</code>,
-                  pastikan HP berada di Wi-Fi yang sama dan buka menggunakan IP
-                  lokal jaringan (mis. <code className="text-[#F4F4F5]">192.168.x.x:5173</code>)
-                  atau domain deploy.
+                  Saat mengakses lewat{' '}
+                  <code className="text-[var(--nf-text)]">localhost</code>,
+                  pastikan perangkat lain berada di Wi-Fi yang sama dan buka
+                  menggunakan IP lokal jaringan (mis.{' '}
+                  <code className="text-[var(--nf-text)]">
+                    192.168.x.x:5173
+                  </code>
+                  ) atau domain deploy.
                 </span>
               </div>
             )}
@@ -120,7 +124,7 @@ export function QrSyncModal({
             <button
               type="button"
               onClick={() => onCopySyncLink(syncUrl)}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-4 py-2.5 text-xs font-medium text-[#F4F4F5] transition-colors hover:bg-[#5558E6] active:scale-[0.99]"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-4 py-2.5 text-xs font-medium text-white transition-colors hover:bg-[#5558E6] active:scale-[0.99]"
             >
               <Copy className="h-3.5 w-3.5" />
               <span>Salin Link Sync</span>

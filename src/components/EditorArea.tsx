@@ -17,10 +17,12 @@ import {
   Maximize2,
   Menu,
   Minimize2,
+  Moon,
   MoreHorizontal,
   PanelLeftOpen,
   Plus,
   RefreshCw,
+  Sun,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Note, SaveStatus } from '../types/note';
@@ -34,6 +36,7 @@ import { EditorToolbar } from './EditorToolbar';
 interface EditorAreaProps {
   note: Note | undefined;
   folders: string[];
+  theme: 'dark' | 'light';
   isLoading: boolean;
   connectionError: string | null;
   isSidebarCollapsed: boolean;
@@ -41,6 +44,7 @@ interface EditorAreaProps {
   saveStatus: SaveStatus;
   onExpandSidebar: () => void;
   onToggleFocusMode: () => void;
+  onToggleTheme: () => void;
   onUpdateNote: (
     id: string,
     patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
@@ -157,10 +161,10 @@ function NoteEditorCanvas({
         onChange={(e) => onUpdateNote(note.id, { title: e.target.value })}
         placeholder="Judul catatan atau nama meeting..."
         aria-label="Judul catatan"
-        className="w-full bg-transparent text-xl font-semibold tracking-tight text-[#F4F4F5] placeholder-[#71717A] focus:outline-none sm:text-3xl"
+        className="w-full bg-transparent text-xl font-semibold tracking-tight text-[var(--nf-text)] placeholder-[var(--nf-subtle)] focus:outline-none sm:text-3xl"
       />
 
-      <div className="mt-1.5 mb-5 flex flex-wrap items-center gap-2 text-xs text-[#71717A] sm:mt-2 sm:mb-6">
+      <div className="mt-1.5 mb-5 flex flex-wrap items-center gap-2 text-xs text-[var(--nf-subtle)] sm:mt-2 sm:mb-6">
         <span>Diubah {formatRelativeTime(note.updatedAt)}</span>
         <span>·</span>
 
@@ -170,8 +174,8 @@ function NoteEditorCanvas({
             onClick={() => setIsFolderMenuOpen((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] transition-colors ${
               note.folder?.trim()
-                ? 'border-[#6366F1]/30 bg-[#6366F1]/10 text-[#818CF8] hover:bg-[#6366F1]/15'
-                : 'border-[#1F1F24] bg-[#111114] text-[#A1A1AA] hover:border-[#2E2E36] hover:text-[#F4F4F5]'
+                ? 'border-[#6366F1]/30 bg-[#6366F1]/10 text-[#6366F1] hover:bg-[#6366F1]/15'
+                : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:border-[var(--nf-border-hover)] hover:text-[var(--nf-text)]'
             }`}
           >
             <Folder className="h-3 w-3" />
@@ -185,7 +189,7 @@ function NoteEditorCanvas({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 4, scale: 0.98 }}
                 transition={{ duration: 0.14, ease: 'easeOut' }}
-                className="absolute left-0 z-30 mt-1.5 w-56 overflow-hidden rounded-lg border border-[#1F1F24] bg-[#111114] p-1.5 shadow-xl"
+                className="absolute left-0 z-30 mt-1.5 w-56 overflow-hidden rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] p-1.5 shadow-xl"
               >
                 <form onSubmit={handleCreateFolderSubmit} className="mb-1.5 flex gap-1">
                   <input
@@ -194,21 +198,21 @@ function NoteEditorCanvas({
                     onChange={(e) => setNewFolderName(e.target.value)}
                     placeholder="Nama grup baru..."
                     maxLength={64}
-                    className="min-w-0 flex-1 rounded-md border border-[#1F1F24] bg-[#0A0A0C] px-2 py-1 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-[#6366F1]/60 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-md border border-[var(--nf-border)] bg-[var(--nf-bg)] px-2 py-1 text-xs text-[var(--nf-text)] placeholder-[var(--nf-subtle)] focus:border-[#6366F1]/60 focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={!newFolderName.trim()}
                     title="Buat grup"
                     aria-label="Buat grup baru"
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#6366F1] text-[#F4F4F5] transition-colors hover:bg-[#5558E6] disabled:opacity-40"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#6366F1] text-white transition-colors hover:bg-[#5558E6] disabled:opacity-40"
                   >
                     <FolderPlus className="h-3.5 w-3.5" />
                   </button>
                 </form>
 
                 {folders.length > 0 && (
-                  <div className="max-h-40 space-y-0.5 overflow-y-auto border-t border-[#1F1F24] pt-1">
+                  <div className="max-h-40 space-y-0.5 overflow-y-auto border-t border-[var(--nf-border)] pt-1">
                     {folders.map((folder) => {
                       const active = note.folder?.trim() === folder;
                       return (
@@ -216,7 +220,7 @@ function NoteEditorCanvas({
                           key={folder}
                           type="button"
                           onClick={() => handleAssignFolder(folder)}
-                          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
                         >
                           <span className="flex min-w-0 items-center gap-2">
                             <Folder className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
@@ -230,11 +234,11 @@ function NoteEditorCanvas({
                 )}
 
                 {note.folder?.trim() && (
-                  <div className="mt-1 border-t border-[#1F1F24] pt-1">
+                  <div className="mt-1 border-t border-[var(--nf-border)] pt-1">
                     <button
                       type="button"
                       onClick={() => handleAssignFolder('')}
-                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
                     >
                       <span>Keluarkan dari grup</span>
                     </button>
@@ -254,6 +258,7 @@ function NoteEditorCanvas({
 export function EditorArea({
   note,
   folders,
+  theme,
   isLoading,
   connectionError,
   isSidebarCollapsed,
@@ -261,6 +266,7 @@ export function EditorArea({
   saveStatus,
   onExpandSidebar,
   onToggleFocusMode,
+  onToggleTheme,
   onUpdateNote,
   onCopyNote,
   onCreateNote,
@@ -329,7 +335,7 @@ export function EditorArea({
   };
 
   return (
-    <main className="relative flex h-full min-w-0 flex-1 flex-col bg-[#0A0A0C]">
+    <main className="relative flex h-full min-w-0 flex-1 flex-col bg-[var(--nf-bg)]">
       {/* Floating Exit Focus Mode Pill */}
       <AnimatePresence>
         {isFocusMode && (
@@ -343,7 +349,7 @@ export function EditorArea({
             onClick={onToggleFocusMode}
             title="Keluar Focus Mode (Esc)"
             aria-label="Keluar Focus Mode"
-            className="fixed top-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-lg border border-[#1F1F24] bg-[#111114]/90 px-2.5 py-1.5 text-xs text-[#A1A1AA] backdrop-blur-sm transition-colors hover:border-[#2E2E36] hover:text-[#F4F4F5]"
+            className="fixed top-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)]/90 px-2.5 py-1.5 text-xs text-[var(--nf-muted)] backdrop-blur-sm transition-colors hover:border-[var(--nf-border-hover)] hover:text-[var(--nf-text)]"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             <span>Keluar Focus</span>
@@ -353,7 +359,7 @@ export function EditorArea({
 
       {/* Top Bar (hidden in Focus Mode) */}
       {!isFocusMode && (
-        <header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-[#1F1F24] px-3 pt-[env(safe-area-inset-top)] sm:px-6">
+        <header className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--nf-border)] px-3 pt-[env(safe-area-inset-top)] sm:px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {/* Mobile drawer toggle */}
             <button
@@ -361,7 +367,7 @@ export function EditorArea({
               onClick={onExpandSidebar}
               title="Buka daftar catatan"
               aria-label="Buka daftar catatan"
-              className="inline-flex shrink-0 rounded-md p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#111114] hover:text-[#F4F4F5] md:hidden"
+              className="inline-flex shrink-0 rounded-md p-1.5 text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface)] hover:text-[var(--nf-text)] md:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -373,7 +379,7 @@ export function EditorArea({
                 onClick={onExpandSidebar}
                 title="Buka sidebar"
                 aria-label="Buka sidebar"
-                className="hidden shrink-0 rounded-md p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#111114] hover:text-[#F4F4F5] md:inline-flex"
+                className="hidden shrink-0 rounded-md p-1.5 text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface)] hover:text-[var(--nf-text)] md:inline-flex"
               >
                 <PanelLeftOpen className="h-4 w-4" />
               </button>
@@ -384,24 +390,24 @@ export function EditorArea({
                 {saveStatus === 'saving' ? (
                   <>
                     <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#6366F1]" />
-                    <span className="truncate text-[#A1A1AA]">
+                    <span className="truncate text-[var(--nf-muted)]">
                       Menyinkronkan...
                     </span>
                   </>
                 ) : saveStatus === 'error' ? (
                   <>
-                    <AlertCircle className="h-3 w-3 shrink-0 text-red-400" />
-                    <span className="truncate text-red-400 sm:hidden">
+                    <AlertCircle className="h-3 w-3 shrink-0 text-red-500" />
+                    <span className="truncate text-red-500 sm:hidden">
                       Gagal
                     </span>
-                    <span className="hidden truncate text-red-400 sm:inline">
+                    <span className="hidden truncate text-red-500 sm:inline">
                       Gagal sinkronisasi
                     </span>
                   </>
                 ) : (
                   <>
-                    <Check className="h-3 w-3 shrink-0 text-[#71717A]" />
-                    <span className="truncate text-[#71717A]">
+                    <Check className="h-3 w-3 shrink-0 text-[var(--nf-subtle)]" />
+                    <span className="truncate text-[var(--nf-subtle)]">
                       Tersinkronisasi
                     </span>
                   </>
@@ -410,29 +416,56 @@ export function EditorArea({
             )}
           </div>
 
-          {note && (
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={onToggleFocusMode}
-                title="Focus Mode (Ctrl+\)"
-                aria-label="Aktifkan Focus Mode"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#1F1F24] bg-[#111114] px-2 text-xs text-[#A1A1AA] transition-colors hover:border-[#2E2E36] hover:bg-[#17171C] hover:text-[#F4F4F5] sm:px-2.5"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Focus</span>
-              </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {note && (
+              <>
+                <button
+                  type="button"
+                  onClick={onToggleFocusMode}
+                  title="Focus Mode (Ctrl+\)"
+                  aria-label="Aktifkan Focus Mode"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] px-2 text-xs text-[var(--nf-muted)] transition-colors hover:border-[var(--nf-border-hover)] hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)] sm:px-2.5"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Focus</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onCopyNote(note, plainText)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#6366F1] px-2.5 text-xs font-medium text-[#F4F4F5] transition-colors hover:bg-[#5558E6] active:scale-[0.99] sm:px-3"
-              >
-                <Copy className="h-3.5 w-3.5 shrink-0" />
-                <span className="sm:hidden">Salin Docs</span>
-                <span className="hidden sm:inline">Copy untuk Docs</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onCopyNote(note, plainText)}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#6366F1] px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#5558E6] active:scale-[0.99] sm:px-3"
+                >
+                  <Copy className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Salin Docs</span>
+                  <span className="hidden sm:inline">Copy untuk Docs</span>
+                </button>
+              </>
+            )}
 
+            {/* Theme Toggle (Light / Dark) right next to Copy untuk Docs */}
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={
+                theme === 'dark'
+                  ? 'Ganti ke Mode Terang'
+                  : 'Ganti ke Mode Gelap'
+              }
+              aria-label={
+                theme === 'dark'
+                  ? 'Ganti ke Mode Terang'
+                  : 'Ganti ke Mode Gelap'
+              }
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] transition-colors hover:border-[var(--nf-border-hover)] hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+
+            {note && (
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
@@ -440,7 +473,7 @@ export function EditorArea({
                   title="Opsi catatan"
                   aria-label="Opsi catatan"
                   aria-expanded={isMenuOpen}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#1F1F24] bg-[#111114] text-[#A1A1AA] transition-colors hover:border-[#2E2E36] hover:bg-[#17171C] hover:text-[#F4F4F5]"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] transition-colors hover:border-[var(--nf-border-hover)] hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
@@ -453,7 +486,7 @@ export function EditorArea({
                       exit={{ opacity: 0, y: 4, scale: 0.98 }}
                       transition={{ duration: 0.14, ease: 'easeOut' }}
                       role="menu"
-                      className="absolute right-0 z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-[#1F1F24] bg-[#111114] p-1 shadow-xl"
+                      className="absolute right-0 z-30 mt-1.5 w-48 overflow-hidden rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] p-1 shadow-xl"
                     >
                       <button
                         type="button"
@@ -462,9 +495,9 @@ export function EditorArea({
                           downloadNoteAsMarkdown(note);
                           setIsMenuOpen(false);
                         }}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
                       >
-                        <FileDown className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                        <FileDown className="h-3.5 w-3.5 text-[var(--nf-muted)]" />
                         <span>Download .md</span>
                       </button>
 
@@ -475,19 +508,19 @@ export function EditorArea({
                           downloadNoteAsText(note, plainText);
                           setIsMenuOpen(false);
                         }}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
                       >
-                        <FileText className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                        <FileText className="h-3.5 w-3.5 text-[var(--nf-muted)]" />
                         <span>Download .txt</span>
                       </button>
 
-                      <div className="my-1 border-t border-[#1F1F24]" />
+                      <div className="my-1 border-t border-[var(--nf-border)]" />
 
                       <button
                         type="button"
                         role="menuitem"
                         onClick={handleClearCurrentNote}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-red-400 transition-colors hover:bg-red-500/10"
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-red-500 transition-colors hover:bg-red-500/10"
                       >
                         <Eraser className="h-3.5 w-3.5" />
                         <span>Kosongkan Catatan</span>
@@ -496,8 +529,8 @@ export function EditorArea({
                   )}
                 </AnimatePresence>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </header>
       )}
 
@@ -525,8 +558,8 @@ export function EditorArea({
               className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-2.5 text-center"
             >
               <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
-              <p className="text-xs text-[#A1A1AA]">
-                Memuat catatan dari MySQL...
+              <p className="text-xs text-[var(--nf-muted)]">
+                Memuat catatan...
               </p>
             </motion.div>
           ) : connectionError && !note ? (
@@ -537,21 +570,21 @@ export function EditorArea({
               exit={{ opacity: 0 }}
               className="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center"
             >
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-red-500/15 text-red-400">
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-red-500/15 text-red-500">
                 <AlertCircle className="h-4 w-4" />
               </div>
-              <p className="text-sm font-medium text-[#F4F4F5]">
+              <p className="text-sm font-medium text-[var(--nf-text)]">
                 Koneksi ke Backend / MySQL Terputus
               </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#A1A1AA]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--nf-muted)]">
                 {connectionError}
               </p>
               <button
                 type="button"
                 onClick={onRetryConnection}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[#1F1F24] bg-[#111114] px-3.5 py-2 text-xs font-medium text-[#F4F4F5] transition-colors hover:border-[#2E2E36] hover:bg-[#17171C]"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] px-3.5 py-2 text-xs font-medium text-[var(--nf-text)] transition-colors hover:border-[var(--nf-border-hover)] hover:bg-[var(--nf-surface-hover)]"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                <RefreshCw className="h-3.5 w-3.5 text-[var(--nf-muted)]" />
                 <span>Coba Lagi</span>
               </button>
             </motion.div>
@@ -571,13 +604,13 @@ export function EditorArea({
               exit={{ opacity: 0 }}
               className="mx-auto flex h-full max-w-md flex-col items-center justify-center text-center"
             >
-              <p className="text-sm text-[#A1A1AA]">
+              <p className="text-sm text-[var(--nf-muted)]">
                 Belum ada catatan aktif. Buat catatan baru untuk mulai menulis.
               </p>
               <button
                 type="button"
                 onClick={onCreateNote}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-medium text-[#F4F4F5] transition-colors hover:bg-[#5558E6]"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-[#5558E6]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>New Note (Alt+N)</span>
@@ -589,7 +622,7 @@ export function EditorArea({
 
       {/* Thin Editor Footer (hidden in Focus Mode) */}
       {note && !isFocusMode && (
-        <footer className="flex min-h-8 shrink-0 items-center justify-end border-t border-[#1F1F24]/70 px-6 pb-[env(safe-area-inset-bottom)] text-[11px] text-[#71717A] sm:justify-between">
+        <footer className="flex min-h-8 shrink-0 items-center justify-end border-t border-[var(--nf-border)]/70 px-6 pb-[env(safe-area-inset-bottom)] text-[11px] text-[var(--nf-subtle)] sm:justify-between">
           <span className="hidden sm:inline">
             Ctrl+Shift+T untuk timestamp · Ctrl+\ untuk Focus Mode
           </span>

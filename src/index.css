@@ -2,16 +2,41 @@
 
 @theme {
   --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+}
 
-  --color-nf-bg: #0A0A0C;
-  --color-nf-surface: #111114;
-  --color-nf-surface-hover: #17171C;
-  --color-nf-border: #1F1F24;
-  --color-nf-text: #F4F4F5;
-  --color-nf-muted: #A1A1AA;
-  --color-nf-subtle: #71717A;
-  --color-nf-accent: #6366F1;
-  --color-nf-accent-hover: #5558E6;
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --nf-bg: #0A0A0C;
+  --nf-surface: #111114;
+  --nf-surface-hover: #17171C;
+  --nf-border: #1F1F24;
+  --nf-border-hover: #2E2E36;
+  --nf-text: #F4F4F5;
+  --nf-text-strong: #FFFFFF;
+  --nf-text-heading-sub: #E4E4E7;
+  --nf-muted: #A1A1AA;
+  --nf-subtle: #71717A;
+  --nf-checkbox-border: #3F3F46;
+  --nf-scrollbar: #1F1F24;
+  --nf-scrollbar-hover: #2E2E36;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --nf-bg: #FFFFFF;
+  --nf-surface: #F4F4F5;
+  --nf-surface-hover: #E4E4E7;
+  --nf-border: #E4E4E7;
+  --nf-border-hover: #D4D4D8;
+  --nf-text: #18181B;
+  --nf-text-strong: #09090B;
+  --nf-text-heading-sub: #27272A;
+  --nf-muted: #52525B;
+  --nf-subtle: #71717A;
+  --nf-checkbox-border: #A1A1AA;
+  --nf-scrollbar: #D4D4D8;
+  --nf-scrollbar-hover: #A1A1AA;
 }
 
 @layer base {
@@ -21,18 +46,19 @@
     height: 100dvh;
     width: 100%;
     overflow-x: hidden;
-    background-color: var(--color-nf-bg);
-    color: var(--color-nf-text);
+    background-color: var(--nf-bg);
+    color: var(--nf-text);
     font-family: var(--font-sans);
     letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.15s ease, color 0.15s ease;
   }
 
-  /* Subtle dark scrollbar (Firefox + WebKit) */
+  /* Subtle themed scrollbar (Firefox + WebKit) */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #1F1F24 transparent;
+    scrollbar-color: var(--nf-scrollbar) transparent;
   }
 
   ::-webkit-scrollbar {
@@ -45,19 +71,19 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1F1F24;
+    background: var(--nf-scrollbar);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #2E2E36;
+    background: var(--nf-scrollbar-hover);
   }
 }
 
 /* Tiptap / ProseMirror distraction-free editor styling */
 .ProseMirror {
   outline: none;
-  color: #F4F4F5;
+  color: var(--nf-text);
   font-size: 0.96875rem;
   line-height: 1.75;
   min-height: 45dvh;
@@ -67,7 +93,7 @@
 
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: #71717A;
+  color: var(--nf-subtle);
   float: left;
   height: 0;
   pointer-events: none;
@@ -82,7 +108,7 @@
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.015em;
-  color: #F4F4F5;
+  color: var(--nf-text);
   margin-top: 1.35em;
 }
 
@@ -91,7 +117,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
-  color: #F4F4F5;
+  color: var(--nf-text);
   margin-top: 1.25em;
 }
 
@@ -99,33 +125,33 @@
   font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.45;
-  color: #E4E4E7;
+  color: var(--nf-text-heading-sub);
   margin-top: 1.1em;
 }
 
 .ProseMirror strong {
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--nf-text-strong);
 }
 
 .ProseMirror em {
   font-style: italic;
-  color: #E4E4E7;
+  color: var(--nf-text-heading-sub);
 }
 
 .ProseMirror code {
-  background-color: #17171C;
-  border: 1px solid #1F1F24;
+  background-color: var(--nf-surface-hover);
+  border: 1px solid var(--nf-border);
   border-radius: 0.25rem;
   padding: 0.1em 0.35em;
   font-size: 0.85em;
-  color: #E4E4E7;
+  color: var(--nf-text-heading-sub);
 }
 
 .ProseMirror blockquote {
   border-left: 2px solid #6366F1;
   padding-left: 0.9rem;
-  color: #A1A1AA;
+  color: var(--nf-muted);
 }
 
 .ProseMirror ul:not([data-type="taskList"]) {
@@ -167,7 +193,7 @@
   -webkit-appearance: none;
   width: 15px;
   height: 15px;
-  border: 1.5px solid #3F3F46;
+  border: 1.5px solid var(--nf-checkbox-border);
   border-radius: 4px;
   background-color: transparent;
   cursor: pointer;
@@ -200,6 +226,6 @@
 }
 
 .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div {
-  color: #71717A;
+  color: var(--nf-subtle);
   text-decoration: line-through;
 }

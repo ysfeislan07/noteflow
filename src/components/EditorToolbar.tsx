@@ -77,7 +77,7 @@ export function EditorToolbar({
     <div
       role="toolbar"
       aria-label="Format teks"
-      className="flex touch-pan-x items-center gap-0.5 overflow-x-auto border-b border-[#1F1F24]/70 bg-[#0A0A0C]/90 px-3 py-1.5 backdrop-blur-sm sm:px-6"
+      className="flex touch-pan-x items-center gap-0.5 overflow-x-auto border-b border-[var(--nf-border)]/70 bg-[var(--nf-bg)]/90 px-3 py-1.5 backdrop-blur-sm sm:px-6"
     >
       <div className="mx-auto flex w-full max-w-3xl items-center gap-1">
         {items.map((item) => {
@@ -93,8 +93,8 @@ export function EditorToolbar({
               aria-pressed={active}
               className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors sm:h-7 sm:w-7 ${
                 active
-                  ? 'bg-[#6366F1]/18 text-[#818CF8]'
-                  : 'text-[#A1A1AA] hover:bg-[#111114] hover:text-[#F4F4F5]'
+                  ? 'bg-[#6366F1]/18 text-[#6366F1]'
+                  : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface)] hover:text-[var(--nf-text)]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -102,14 +102,17 @@ export function EditorToolbar({
           );
         })}
 
-        <span className="mx-1 h-4 w-px shrink-0 bg-[#1F1F24]" aria-hidden="true" />
+        <span
+          className="mx-1 h-4 w-px shrink-0 bg-[var(--nf-border)]"
+          aria-hidden="true"
+        />
 
         <button
           type="button"
           onClick={onInsertTimestamp}
           title="Sisipkan Timestamp (Ctrl+Shift+T)"
           aria-label="Sisipkan Timestamp"
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs text-[#A1A1AA] transition-colors hover:bg-[#111114] hover:text-[#F4F4F5] sm:h-7 sm:px-2"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface)] hover:text-[var(--nf-text)] sm:h-7 sm:px-2"
         >
           <Clock className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Timestamp</span>

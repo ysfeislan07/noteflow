@@ -175,8 +175,8 @@ export function Sidebar({
           indented ? 'pl-2' : ''
         } ${
           isActive
-            ? 'bg-[#17171C] text-[#F4F4F5]'
-            : 'text-[#A1A1AA] hover:bg-[#17171C]/60 hover:text-[#F4F4F5]'
+            ? 'bg-[var(--nf-surface-hover)] text-[var(--nf-text)]'
+            : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface-hover)]/60 hover:text-[var(--nf-text)]'
         }`}
       >
         <button
@@ -191,14 +191,14 @@ export function Sidebar({
             className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-colors ${
               isActive
                 ? 'text-[#6366F1]'
-                : 'text-[#71717A] group-hover:text-[#A1A1AA]'
+                : 'text-[var(--nf-subtle)] group-hover:text-[var(--nf-muted)]'
             }`}
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-medium leading-snug">
               {note.title.trim() || 'Tanpa Judul'}
             </p>
-            <p className="mt-0.5 truncate text-[11px] text-[#71717A]">
+            <p className="mt-0.5 truncate text-[11px] text-[var(--nf-subtle)]">
               {formatRelativeTime(note.updatedAt)}
             </p>
           </div>
@@ -207,7 +207,7 @@ export function Sidebar({
         {/* Hover delete & inline lightweight confirmation */}
         <div className="flex shrink-0 items-center pr-1.5">
           {isConfirming ? (
-            <div className="flex items-center gap-0.5 rounded-md border border-[#1F1F24] bg-[#111114] p-0.5">
+            <div className="flex items-center gap-0.5 rounded-md border border-[var(--nf-border)] bg-[var(--nf-surface)] p-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -216,7 +216,7 @@ export function Sidebar({
                 }}
                 title="Konfirmasi hapus"
                 aria-label="Konfirmasi hapus catatan"
-                className="rounded p-1 text-red-400 transition-colors hover:bg-red-500/15"
+                className="rounded p-1 text-red-500 transition-colors hover:bg-red-500/15"
               >
                 <Check className="h-3 w-3" />
               </button>
@@ -225,7 +225,7 @@ export function Sidebar({
                 onClick={() => setConfirmDeleteId(null)}
                 title="Batal"
                 aria-label="Batal hapus"
-                className="rounded p-1 text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+                className="rounded p-1 text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -239,7 +239,7 @@ export function Sidebar({
               }}
               title="Hapus catatan"
               aria-label={`Hapus ${note.title.trim() || 'catatan'}`}
-              className="rounded-md p-1.5 text-[#71717A] opacity-100 transition-opacity hover:bg-[#1F1F24] hover:text-red-400 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+              className="rounded-md p-1.5 text-[var(--nf-subtle)] opacity-100 transition-opacity hover:bg-[var(--nf-border)] hover:text-red-500 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -252,10 +252,10 @@ export function Sidebar({
   const sidebarContent = (
     <div className="flex h-full w-full flex-col">
       {/* Header */}
-      <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-[#1F1F24] px-4 pt-[env(safe-area-inset-top)]">
+      <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-[var(--nf-border)] px-4 pt-[env(safe-area-inset-top)]">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-[#6366F1]" />
-          <span className="text-xs font-semibold tracking-widest text-[#F4F4F5]">
+          <span className="text-xs font-semibold tracking-widest text-[var(--nf-text)]">
             NOTEFLOW
           </span>
         </div>
@@ -265,7 +265,7 @@ export function Sidebar({
           onClick={onToggleCollapse}
           title="Tutup sidebar"
           aria-label="Tutup sidebar"
-          className="rounded-md p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+          className="rounded-md p-1.5 text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
         >
           <PanelLeftClose className="h-4 w-4" />
         </button>
@@ -276,26 +276,26 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => onCreateNote('')}
-          className="flex w-full items-center justify-between rounded-lg bg-[#6366F1] px-3 py-2 text-xs font-medium text-[#F4F4F5] transition-colors hover:bg-[#5558E6] active:scale-[0.99]"
+          className="flex w-full items-center justify-between rounded-lg bg-[#6366F1] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#5558E6] active:scale-[0.99]"
         >
           <span className="flex items-center gap-1.5">
             <Plus className="h-3.5 w-3.5" />
             <span>New Note</span>
           </span>
-          <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal text-[#E0E7FF] md:inline-block">
+          <kbd className="hidden rounded bg-black/20 px-1.5 py-0.5 text-[10px] font-normal text-white/85 md:inline-block">
             Alt+N
           </kbd>
         </button>
 
         <div className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#71717A]" />
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--nf-subtle)]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari catatan..."
             aria-label="Cari catatan"
-            className="w-full rounded-lg border border-[#1F1F24] bg-[#0A0A0C] py-1.5 pr-7 pl-8 text-xs text-[#F4F4F5] placeholder-[#71717A] transition-colors focus:border-[#6366F1]/60 focus:outline-none"
+            className="w-full rounded-lg border border-[var(--nf-border)] bg-[var(--nf-bg)] py-1.5 pr-7 pl-8 text-xs text-[var(--nf-text)] placeholder-[var(--nf-subtle)] transition-colors focus:border-[#6366F1]/60 focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -303,7 +303,7 @@ export function Sidebar({
               onClick={() => setSearchQuery('')}
               title="Bersihkan pencarian"
               aria-label="Bersihkan pencarian"
-              className="absolute right-1.5 rounded p-0.5 text-[#71717A] hover:text-[#F4F4F5]"
+              className="absolute right-1.5 rounded p-0.5 text-[var(--nf-subtle)] hover:text-[var(--nf-text)]"
             >
               <X className="h-3 w-3" />
             </button>
@@ -314,7 +314,7 @@ export function Sidebar({
       {/* Notes & Groups List */}
       <div className="flex-1 overflow-y-auto px-2 pb-4">
         <div className="flex items-center justify-between px-2 py-1">
-          <span className="truncate text-[11px] font-medium tracking-wider text-[#71717A] uppercase">
+          <span className="truncate text-[11px] font-medium tracking-wider text-[var(--nf-subtle)] uppercase">
             {searchQuery
               ? `Hasil (${filteredNotes.length})`
               : `Scratchpad (${filteredNotes.length})`}
@@ -329,8 +329,8 @@ export function Sidebar({
               aria-expanded={isSortMenuOpen}
               className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
                 isSortMenuOpen
-                  ? 'bg-[#17171C] text-[#F4F4F5]'
-                  : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
+                  ? 'bg-[var(--nf-surface-hover)] text-[var(--nf-text)]'
+                  : 'text-[var(--nf-subtle)] hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]'
               }`}
             >
               <ArrowUpDown className="h-3 w-3" />
@@ -343,9 +343,9 @@ export function Sidebar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.98 }}
                   transition={{ duration: 0.14, ease: 'easeOut' }}
-                  className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-[#1F1F24] bg-[#111114] p-1.5 shadow-xl"
+                  className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-[var(--nf-border)] bg-[var(--nf-surface)] p-1.5 shadow-xl"
                 >
-                  <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[#71717A] uppercase">
+                  <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[var(--nf-subtle)] uppercase">
                     Urutkan Catatan
                   </div>
                   {(Object.keys(NOTE_SORT_LABELS) as NoteSortOption[]).map(
@@ -357,7 +357,7 @@ export function Sidebar({
                           onChangeNoteSort(opt);
                           setIsSortMenuOpen(false);
                         }}
-                        className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                        className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
                       >
                         <span>{NOTE_SORT_LABELS[opt]}</span>
                         {noteSort === opt && (
@@ -369,8 +369,8 @@ export function Sidebar({
 
                   {folders.length > 1 && (
                     <>
-                      <div className="my-1 border-t border-[#1F1F24]" />
-                      <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[#71717A] uppercase">
+                      <div className="my-1 border-t border-[var(--nf-border)]" />
+                      <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[var(--nf-subtle)] uppercase">
                         Urutkan Grup
                       </div>
                       {(
@@ -383,7 +383,7 @@ export function Sidebar({
                             onChangeFolderSort(opt);
                             setIsSortMenuOpen(false);
                           }}
-                          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
                         >
                           <span>{FOLDER_SORT_LABELS[opt]}</span>
                           {folderSort === opt && (
@@ -400,7 +400,7 @@ export function Sidebar({
         </div>
 
         {filteredNotes.length === 0 ? (
-          <p className="px-2.5 py-6 text-center text-xs text-[#71717A]">
+          <p className="px-2.5 py-6 text-center text-xs text-[var(--nf-subtle)]">
             {searchQuery
               ? 'Tidak ada catatan yang cocok.'
               : 'Belum ada catatan.'}
@@ -422,8 +422,8 @@ export function Sidebar({
                   <div
                     className={`group flex items-center rounded-lg transition-colors ${
                       hasActiveChild && !isExpanded
-                        ? 'bg-[#17171C]/80 text-[#F4F4F5]'
-                        : 'text-[#A1A1AA] hover:bg-[#17171C]/60 hover:text-[#F4F4F5]'
+                        ? 'bg-[var(--nf-surface-hover)]/80 text-[var(--nf-text)]'
+                        : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface-hover)]/60 hover:text-[var(--nf-text)]'
                     }`}
                   >
                     <button
@@ -433,8 +433,8 @@ export function Sidebar({
                       className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
                     >
                       <ChevronRight
-                        className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-150 ${
-                          isExpanded ? 'rotate-90 text-[#A1A1AA]' : ''
+                        className={`h-3.5 w-3.5 shrink-0 text-[var(--nf-subtle)] transition-transform duration-150 ${
+                          isExpanded ? 'rotate-90 text-[var(--nf-muted)]' : ''
                         }`}
                       />
                       {isExpanded ? (
@@ -445,7 +445,7 @@ export function Sidebar({
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                         {folder}
                       </span>
-                      <span className="shrink-0 text-[11px] text-[#71717A]">
+                      <span className="shrink-0 text-[11px] text-[var(--nf-subtle)]">
                         {folderNotes.length}
                       </span>
                     </button>
@@ -462,7 +462,7 @@ export function Sidebar({
                       }}
                       title={`Buat catatan di ${folder}`}
                       aria-label={`Buat catatan baru di grup ${folder}`}
-                      className="mr-1 rounded-md p-1 text-[#71717A] opacity-100 transition-opacity hover:bg-[#1F1F24] hover:text-[#F4F4F5] focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                      className="mr-1 rounded-md p-1 text-[var(--nf-subtle)] opacity-100 transition-opacity hover:bg-[var(--nf-border)] hover:text-[var(--nf-text)] focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -476,7 +476,7 @@ export function Sidebar({
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.16, ease: 'easeOut' }}
-                        className="overflow-hidden border-l border-[#1F1F24] ml-3.5 pl-1 space-y-0.5"
+                        className="ml-3.5 space-y-0.5 overflow-hidden border-l border-[var(--nf-border)] pl-1"
                       >
                         {folderNotes.map((note) => renderNoteRow(note, false))}
                       </motion.div>
@@ -497,17 +497,17 @@ export function Sidebar({
       </div>
 
       {/* Footer: Sync Other Device (QR) */}
-      <div className="shrink-0 border-t border-[#1F1F24] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="shrink-0 border-t border-[var(--nf-border)] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <button
           type="button"
           onClick={onOpenQrSync}
-          className="flex w-full items-center justify-between rounded-lg border border-[#1F1F24] bg-[#0A0A0C] px-3 py-2 text-xs text-[#A1A1AA] transition-colors hover:border-[#2E2E36] hover:bg-[#17171C] hover:text-[#F4F4F5]"
+          className="flex w-full items-center justify-between rounded-lg border border-[var(--nf-border)] bg-[var(--nf-bg)] px-3 py-2 text-xs text-[var(--nf-muted)] transition-colors hover:border-[var(--nf-border-hover)] hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
         >
           <span className="flex items-center gap-2">
             <Smartphone className="h-3.5 w-3.5 text-[#6366F1]" />
             <span>Sync Other Device</span>
           </span>
-          <QrCode className="h-3.5 w-3.5 text-[#71717A]" />
+          <QrCode className="h-3.5 w-3.5 text-[var(--nf-subtle)]" />
         </button>
       </div>
     </div>
@@ -525,7 +525,7 @@ export function Sidebar({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={onToggleCollapse}
-            className="fixed inset-0 z-30 bg-black/60 md:hidden"
+            className="fixed inset-0 z-30 bg-black/50 md:hidden"
             aria-hidden="true"
           />
           <motion.aside
@@ -534,7 +534,7 @@ export function Sidebar({
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-y-0 left-0 z-40 h-dvh w-[82vw] max-w-[280px] border-r border-[#1F1F24] bg-[#111114] select-none md:hidden"
+            className="fixed inset-y-0 left-0 z-40 h-dvh w-[82vw] max-w-[280px] border-r border-[var(--nf-border)] bg-[var(--nf-surface)] select-none md:hidden"
           >
             {sidebarContent}
           </motion.aside>
@@ -550,7 +550,7 @@ export function Sidebar({
                 ? { duration: 0 }
                 : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
             }
-            className="relative hidden h-full shrink-0 overflow-hidden border-r border-[#1F1F24] bg-[#111114] select-none md:block"
+            className="relative hidden h-full shrink-0 overflow-hidden border-r border-[var(--nf-border)] bg-[var(--nf-surface)] select-none md:block"
           >
             {sidebarContent}
 
