@@ -67,6 +67,7 @@ function ensureNotesTable() {
           id VARCHAR(64) PRIMARY KEY,
           workspace_key VARCHAR(64) NOT NULL,
           folder VARCHAR(64) NOT NULL DEFAULT '',
+          is_pinned TINYINT(1) NOT NULL DEFAULT 0,
           title VARCHAR(255) NOT NULL DEFAULT '',
           content LONGTEXT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -76,20 +77,28 @@ function ensureNotesTable() {
         )
       `);
 
-      // Ensure folder column exists for existing databases (compatible with MySQL 8 & MariaDB)
+      // Ensure folder & is_pinned columns exist for existing databases
       const [cols] = await pool.query(
-        `SELECT COUNT(*) AS cnt
+        `SELECT column_name AS columnName
          FROM information_schema.columns
          WHERE table_schema = DATABASE()
            AND table_name = 'notes'
-           AND column_name = 'folder'`
+           AND column_name IN ('folder', 'is_pinned')`
       );
-      if (Number(cols[0]?.cnt ?? 0) === 0) {
+      const existingCols = new Set(cols.map((c) => c.columnName));
+
+      if (!existingCols.has('folder')) {
         await pool.query(
           "ALTER TABLE notes ADD COLUMN folder VARCHAR(64) NOT NULL DEFAULT '' AFTER workspace_key"
         );
         await pool.query(
           'CREATE INDEX idx_notes_workspace_folder ON notes (workspace_key, folder)'
+        );
+      }
+
+      if (!existingCols.has('is_pinned')) {
+        await pool.query(
+          'ALTER TABLE notes ADD COLUMN is_pinned TINYINT(1) NOT NULL DEFAULT 0 AFTER folder'
         );
       }
     })().catch((err) => {

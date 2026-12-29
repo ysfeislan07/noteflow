@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CommandPalette } from './components/CommandPalette';
 import { EditorArea } from './components/EditorArea';
 import { QrSyncModal } from './components/QrSyncModal';
 import { Sidebar } from './components/Sidebar';
@@ -140,22 +141,64 @@ function prepareForDocsAndExcel(html: string): {
   };
 }
 
+function extractUncheckedChecklist(html: string): {
+  html: string;
+  plainText: string;
+} {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, 'text/html');
+  const unchecked = doc.querySelectorAll(
+    'ul[data-type="taskList"] > li[data-checked="false"]'
+  );
+
+  const lines: string[] = [];
+  const wrapper = doc.createElement('div');
+
+  unchecked.forEach((item) => {
+    const contentDiv = item.querySelector(':scope > div');
+    const inner = (contentDiv ? contentDiv.innerHTML : item.innerHTML).trim();
+    const text = (contentDiv ? contentDiv.textContent : item.textContent)?.trim();
+    if (!inner || !text) return;
+
+    const lineDiv = doc.createElement('div');
+    lineDiv.innerHTML = `☐ ${inner}`;
+    wrapper.appendChild(lineDiv);
+    lines.push(`☐ ${text}`);
+  });
+
+  return {
+    html: wrapper.innerHTML,
+    plainText: lines.join('\n'),
+  };
+}
+
 export function App() {
   const [workspaceKey] = useState<string>(() => resolveInitialWorkspaceKey());
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback(
-    (message: string, variant: 'success' | 'error' = 'success') => {
-      setToast({ message, variant });
+    (
+      message: string,
+      variant: 'success' | 'error' = 'success',
+      action?: { label: string; onAction: () => void }
+    ) => {
+      setToast({
+        message,
+        variant,
+        actionLabel: action?.label,
+        onAction: action?.onAction,
+      });
       if (toastTimerRef.current) {
         window.clearTimeout(toastTimerRef.current);
       }
+      const duration = action ? 4500 : variant === 'error' ? 3600 : 2400;
       toastTimerRef.current = window.setTimeout(() => {
         setToast(null);
-      }, variant === 'error' ? 3600 : 2400);
+      }, duration);
     },
     []
   );
@@ -179,6 +222,9 @@ export function App() {
     createNote,
     updateNote,
     deleteNote,
+    undoDeleteNote,
+    renameFolder,
+    deleteFolder,
   } = useNotesApi(workspaceKey, handleApiError);
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
@@ -266,10 +312,18 @@ export function App() {
     [createNote]
   );
 
-  // Global shortcuts: Alt+N (New Note), Ctrl+\ (Focus Mode), Escape (Exit Focus Mode)
+  // Global shortcuts: Ctrl+K (Command Palette), Alt+N (New Note), Ctrl+\ (Focus Mode), Escape (Exit Focus Mode)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isQrModalOpen) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (isCommandPaletteOpen) return;
 
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'n') {
         e.preventDefault();
@@ -289,7 +343,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleCreateNote, isFocusMode, isQrModalOpen]);
+  }, [handleCreateNote, isCommandPaletteOpen, isFocusMode, isQrModalOpen]);
 
   const handleSelectNote = (id: string) => {
     setActiveNoteId(id);
@@ -298,16 +352,55 @@ export function App() {
     }
   };
 
-  const handleDeleteNote = async (id: string) => {
-    const ok = await deleteNote(id);
-    if (ok) {
-      showToast('Catatan dihapus');
+  const handleDeleteNote = (id: string) => {
+    const removed = deleteNote(id);
+    if (removed) {
+      showToast('Catatan dihapus', 'success', {
+        label: 'Urungkan',
+        onAction: () => {
+          undoDeleteNote(id);
+          setToast(null);
+        },
+      });
     }
   };
 
   const handleClearNote = (id: string) => {
     updateNote(id, { content: '' });
     showToast('Isi catatan dikosongkan');
+  };
+
+  const handleClearCompletedTasks = (id: string, nextHtml: string) => {
+    updateNote(id, { content: nextHtml });
+    showToast('Checklist selesai dibersihkan');
+  };
+
+  const handleCopyUnchecked = async (note: Note) => {
+    const { html: htmlContent, plainText } = extractUncheckedChecklist(
+      note.content
+    );
+    if (!plainText) {
+      showToast('Tidak ada checklist yang belum selesai');
+      return;
+    }
+
+    try {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+        const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
+        const textBlob = new Blob([plainText], { type: 'text/plain' });
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': htmlBlob,
+            'text/plain': textBlob,
+          }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(plainText);
+      }
+      showToast('Checklist belum selesai disalin');
+    } catch {
+      showToast('Gagal menyalin ke clipboard', 'error');
+    }
   };
 
   const handleCopyNote = async (note: Note, fallbackPlainText: string) => {
@@ -351,6 +444,19 @@ export function App() {
         onResizeSidebar={(w) => setSidebarWidth(clampSidebarWidth(w))}
         onCreateNote={handleCreateNote}
         onDeleteNote={handleDeleteNote}
+        onTogglePinNote={(id, nextPinned) =>
+          updateNote(id, { isPinned: nextPinned })
+        }
+        onRenameFolder={(oldFolder, newFolder) => {
+          void renameFolder(oldFolder, newFolder).then((ok) => {
+            if (ok) showToast(`Grup diubah menjadi "${newFolder}"`);
+          });
+        }}
+        onDeleteFolder={(folder) => {
+          void deleteFolder(folder).then((ok) => {
+            if (ok) showToast(`Grup "${folder}" dihapus`);
+          });
+        }}
         onToggleCollapse={() => setIsSidebarCollapsed(true)}
         onOpenQrSync={() => setIsQrModalOpen(true)}
       />
@@ -371,9 +477,24 @@ export function App() {
         }
         onUpdateNote={updateNote}
         onCopyNote={handleCopyNote}
+        onCopyUnchecked={handleCopyUnchecked}
         onCreateNote={handleCreateNote}
         onClearNote={handleClearNote}
+        onClearCompletedTasks={handleClearCompletedTasks}
         onRetryConnection={reloadNotes}
+      />
+
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        notes={notes}
+        theme={theme}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onSelectNote={handleSelectNote}
+        onCreateNote={() => void handleCreateNote()}
+        onToggleFocusMode={() => setIsFocusMode((prev) => !prev)}
+        onToggleTheme={() =>
+          setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+        }
       />
 
       <QrSyncModal

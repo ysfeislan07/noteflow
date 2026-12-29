@@ -71,6 +71,7 @@ export async function fetchNotes(
 export async function createNoteApi(payload?: {
   id?: string;
   folder?: string;
+  isPinned?: boolean;
   title?: string;
   content?: string;
 }): Promise<Note> {
@@ -82,12 +83,34 @@ export async function createNoteApi(payload?: {
 
 export async function updateNoteApi(
   id: string,
-  payload: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
+  payload: Partial<Pick<Note, 'folder' | 'isPinned' | 'title' | 'content'>>
 ): Promise<Note> {
   return request<Note>(`/notes/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
+}
+
+export async function renameFolderApi(
+  oldFolder: string,
+  newFolder: string
+): Promise<{ oldFolder: string; newFolder: string }> {
+  return request<{ oldFolder: string; newFolder: string }>(
+    '/notes/folders/rename',
+    {
+      method: 'PUT',
+      body: JSON.stringify({ oldFolder, newFolder }),
+    }
+  );
+}
+
+export async function deleteFolderApi(folder: string): Promise<void> {
+  await request<{ message: string; folder: string }>(
+    `/notes/folders/${encodeURIComponent(folder)}`,
+    {
+      method: 'DELETE',
+    }
+  );
 }
 
 export async function deleteNoteApi(id: string): Promise<void> {

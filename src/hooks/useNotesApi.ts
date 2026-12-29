@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createNoteApi,
+  deleteFolderApi,
   deleteNoteApi,
   fetchNotes,
+  renameFolderApi,
   updateNoteApi,
 } from '../services/api';
 import type { Note, SaveStatus } from '../types/note';
@@ -10,6 +12,7 @@ import type { Note, SaveStatus } from '../types/note';
 const SAVE_DEBOUNCE_MS = 450;
 const SYNC_POLL_INTERVAL_MS = 3000;
 const LOCAL_EDIT_GRACE_MS = 2000;
+const UNDO_DELETE_WINDOW_MS = 4500;
 
 export function useNotesApi(
   workspaceKey: string | null,
@@ -23,30 +26,44 @@ export function useNotesApi(
 
   const saveTimersRef = useRef<Map<string, number>>(new Map());
   const pendingPatchesRef = useRef<
-    Map<string, Partial<Pick<Note, 'folder' | 'title' | 'content'>>>
+    Map<string, Partial<Pick<Note, 'folder' | 'isPinned' | 'title' | 'content'>>>
   >(new Map());
   const lastLocalEditAtRef = useRef<Map<string, number>>(new Map());
+  const pendingDeletesRef = useRef<
+    Map<string, { note: Note; timerId: number }>
+  >(new Map());
 
   const applyLoadedNotes = useCallback((data: Note[]) => {
     setNotes((prevNotes) => {
       const prevMap = new Map(prevNotes.map((n) => [n.id, n]));
       const now = Date.now();
 
-      return data.map((remoteNote) => {
-        const hasPending = pendingPatchesRef.current.has(remoteNote.id);
-        const lastEdit = lastLocalEditAtRef.current.get(remoteNote.id) ?? 0;
-        const recentlyEdited = now - lastEdit < LOCAL_EDIT_GRACE_MS;
+      return data
+        .filter((remoteNote) => !pendingDeletesRef.current.has(remoteNote.id))
+        .map((remoteNote) => {
+          const hasPending = pendingPatchesRef.current.has(remoteNote.id);
+          const lastEdit = lastLocalEditAtRef.current.get(remoteNote.id) ?? 0;
+          const recentlyEdited = now - lastEdit < LOCAL_EDIT_GRACE_MS;
 
-        if (hasPending || recentlyEdited) {
-          return prevMap.get(remoteNote.id) ?? remoteNote;
-        }
-        return remoteNote;
-      });
+          if (hasPending || recentlyEdited) {
+            return prevMap.get(remoteNote.id) ?? remoteNote;
+          }
+          return remoteNote;
+        });
     });
 
     setActiveNoteId((prev) => {
-      if (prev && data.some((n) => n.id === prev)) return prev;
-      return data[0]?.id ?? null;
+      if (
+        prev &&
+        !pendingDeletesRef.current.has(prev) &&
+        data.some((n) => n.id === prev)
+      ) {
+        return prev;
+      }
+      const firstVisible = data.find(
+        (n) => !pendingDeletesRef.current.has(n.id)
+      );
+      return firstVisible?.id ?? null;
     });
   }, []);
 
@@ -75,6 +92,10 @@ export function useNotesApi(
     saveTimersRef.current.clear();
     pendingPatchesRef.current.clear();
     lastLocalEditAtRef.current.clear();
+    pendingDeletesRef.current.forEach(({ timerId }) =>
+      window.clearTimeout(timerId)
+    );
+    pendingDeletesRef.current.clear();
 
     if (!workspaceKey) {
       return;
@@ -147,20 +168,23 @@ export function useNotesApi(
 
   useEffect(() => {
     const timers = saveTimersRef.current;
+    const deletes = pendingDeletesRef.current;
     return () => {
       timers.forEach((timerId) => window.clearTimeout(timerId));
       timers.clear();
+      deletes.forEach(({ timerId }) => window.clearTimeout(timerId));
+      deletes.clear();
     };
   }, []);
 
   const createNote = useCallback(
-    async (folder = '') => {
+    async (folder = '', initial?: { title?: string; content?: string }) => {
       if (!workspaceKey) return null;
       try {
         const created = await createNoteApi({
           folder,
-          title: '',
-          content: '',
+          title: initial?.title ?? '',
+          content: initial?.content ?? '',
         });
         setNotes((prev) => [created, ...prev]);
         setActiveNoteId(created.id);
@@ -178,7 +202,10 @@ export function useNotesApi(
   );
 
   const updateNote = useCallback(
-    (id: string, patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>) => {
+    (
+      id: string,
+      patch: Partial<Pick<Note, 'folder' | 'isPinned' | 'title' | 'content'>>
+    ) => {
       if (!workspaceKey) return;
 
       lastLocalEditAtRef.current.set(id, Date.now());
@@ -224,7 +251,7 @@ export function useNotesApi(
           setConnectionError(null);
         } catch (err) {
           const msg =
-            err instanceof Error ? err.message : 'Gagal menyimpan ke MySQL';
+            err instanceof Error ? err.message : 'Gagal menyimpan ke server';
           setSaveStatus('error');
           onError?.(msg);
         }
@@ -236,7 +263,10 @@ export function useNotesApi(
   );
 
   const deleteNote = useCallback(
-    async (id: string) => {
+    (id: string): Note | null => {
+      const target = notes.find((n) => n.id === id);
+      if (!target) return null;
+
       const pendingTimer = saveTimersRef.current.get(id);
       if (pendingTimer) {
         window.clearTimeout(pendingTimer);
@@ -245,27 +275,95 @@ export function useNotesApi(
       pendingPatchesRef.current.delete(id);
       lastLocalEditAtRef.current.delete(id);
 
+      setNotes((prev) => {
+        const idx = prev.findIndex((n) => n.id === id);
+        if (idx === -1) return prev;
+        const next = prev.filter((n) => n.id !== id);
+        if (activeNoteId === id) {
+          const fallback = next[idx] ?? next[idx - 1] ?? null;
+          setActiveNoteId(fallback ? fallback.id : null);
+        }
+        return next;
+      });
+
+      const timerId = window.setTimeout(async () => {
+        pendingDeletesRef.current.delete(id);
+        try {
+          await deleteNoteApi(id);
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : 'Gagal menghapus catatan';
+          onError?.(msg);
+          setNotes((prev) => [target, ...prev]);
+        }
+      }, UNDO_DELETE_WINDOW_MS);
+
+      pendingDeletesRef.current.set(id, { note: target, timerId });
+      return target;
+    },
+    [activeNoteId, notes, onError]
+  );
+
+  const undoDeleteNote = useCallback((id: string) => {
+    const entry = pendingDeletesRef.current.get(id);
+    if (!entry) return false;
+    window.clearTimeout(entry.timerId);
+    pendingDeletesRef.current.delete(id);
+    setNotes((prev) => {
+      if (prev.some((n) => n.id === id)) return prev;
+      return [entry.note, ...prev];
+    });
+    setActiveNoteId(entry.note.id);
+    return true;
+  }, []);
+
+  const renameFolder = useCallback(
+    async (oldFolder: string, newFolder: string) => {
+      const trimmedNew = newFolder.trim().slice(0, 64);
+      if (!oldFolder || !trimmedNew || oldFolder === trimmedNew) return false;
+
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.folder?.trim() === oldFolder ? { ...n, folder: trimmedNew } : n
+        )
+      );
+
       try {
-        await deleteNoteApi(id);
-        setNotes((prev) => {
-          const idx = prev.findIndex((n) => n.id === id);
-          if (idx === -1) return prev;
-          const next = prev.filter((n) => n.id !== id);
-          if (activeNoteId === id) {
-            const fallback = next[idx] ?? next[idx - 1] ?? null;
-            setActiveNoteId(fallback ? fallback.id : null);
-          }
-          return next;
-        });
+        await renameFolderApi(oldFolder, trimmedNew);
         return true;
       } catch (err) {
         const msg =
-          err instanceof Error ? err.message : 'Gagal menghapus catatan';
+          err instanceof Error ? err.message : 'Gagal mengganti nama grup';
         onError?.(msg);
+        await loadNotes();
         return false;
       }
     },
-    [activeNoteId, onError]
+    [loadNotes, onError]
+  );
+
+  const deleteFolder = useCallback(
+    async (folder: string) => {
+      if (!folder) return false;
+
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.folder?.trim() === folder ? { ...n, folder: '' } : n
+        )
+      );
+
+      try {
+        await deleteFolderApi(folder);
+        return true;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Gagal menghapus grup';
+        onError?.(msg);
+        await loadNotes();
+        return false;
+      }
+    },
+    [loadNotes, onError]
   );
 
   const visibleNotes = workspaceKey ? notes : [];
@@ -283,5 +381,8 @@ export function useNotesApi(
     createNote,
     updateNote,
     deleteNote,
+    undoDeleteNote,
+    renameFolder,
+    deleteFolder,
   };
 }

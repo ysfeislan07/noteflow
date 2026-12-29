@@ -31,37 +31,49 @@ function toTimestamp(iso?: string): number {
 
 export function sortNotes(notes: Note[], sortBy: NoteSortOption): Note[] {
   const copy = [...notes];
+  const pinCompare = (a: Note, b: Note) =>
+    Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned));
+
   switch (sortBy) {
     case 'updated-asc':
       return copy.sort(
-        (a, b) => toTimestamp(a.updatedAt) - toTimestamp(b.updatedAt)
+        (a, b) =>
+          pinCompare(a, b) ||
+          toTimestamp(a.updatedAt) - toTimestamp(b.updatedAt)
       );
     case 'title-asc':
-      return copy.sort((a, b) =>
-        (a.title.trim() || 'Tanpa Judul').localeCompare(
-          b.title.trim() || 'Tanpa Judul',
-          'id',
-          { sensitivity: 'base' }
-        )
+      return copy.sort(
+        (a, b) =>
+          pinCompare(a, b) ||
+          (a.title.trim() || 'Tanpa Judul').localeCompare(
+            b.title.trim() || 'Tanpa Judul',
+            'id',
+            { sensitivity: 'base' }
+          )
       );
     case 'title-desc':
-      return copy.sort((a, b) =>
-        (b.title.trim() || 'Tanpa Judul').localeCompare(
-          a.title.trim() || 'Tanpa Judul',
-          'id',
-          { sensitivity: 'base' }
-        )
+      return copy.sort(
+        (a, b) =>
+          pinCompare(a, b) ||
+          (b.title.trim() || 'Tanpa Judul').localeCompare(
+            a.title.trim() || 'Tanpa Judul',
+            'id',
+            { sensitivity: 'base' }
+          )
       );
     case 'created-desc':
       return copy.sort(
         (a, b) =>
+          pinCompare(a, b) ||
           toTimestamp(b.createdAt ?? b.updatedAt) -
-          toTimestamp(a.createdAt ?? a.updatedAt)
+            toTimestamp(a.createdAt ?? a.updatedAt)
       );
     case 'updated-desc':
     default:
       return copy.sort(
-        (a, b) => toTimestamp(b.updatedAt) - toTimestamp(a.updatedAt)
+        (a, b) =>
+          pinCompare(a, b) ||
+          toTimestamp(b.updatedAt) - toTimestamp(a.updatedAt)
       );
   }
 }

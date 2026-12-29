@@ -5,9 +5,17 @@ const { pool, ensureNotesTable } = require('../config/db');
 const router = express.Router();
 
 const NOTE_SELECT =
-  'SELECT id, workspace_key AS workspaceKey, folder, title, content, created_at AS createdAt, updated_at AS updatedAt FROM notes';
+  'SELECT id, workspace_key AS workspaceKey, folder, is_pinned AS isPinned, title, content, created_at AS createdAt, updated_at AS updatedAt FROM notes';
 
 const WORKSPACE_KEY_REGEX = /^[a-zA-Z0-9_-]{4,64}$/;
+
+function normalizeNote(row) {
+  if (!row) return row;
+  return {
+    ...row,
+    isPinned: Boolean(row.isPinned),
+  };
+}
 
 function parseWorkspaceKey(raw) {
   if (typeof raw !== 'string') return null;
@@ -40,6 +48,54 @@ async function requireWorkspaceKey(req, res, next) {
 
 router.use(requireWorkspaceKey);
 
+// PUT /api/notes/folders/rename
+router.put('/folders/rename', async (req, res, next) => {
+  try {
+    const { workspaceKey } = req;
+    const oldFolder =
+      typeof req.body?.oldFolder === 'string' ? req.body.oldFolder.trim() : '';
+    const newFolder =
+      typeof req.body?.newFolder === 'string'
+        ? req.body.newFolder.trim().slice(0, 64)
+        : '';
+
+    if (!oldFolder || !newFolder) {
+      return res
+        .status(400)
+        .json({ error: 'Nama grup lama dan baru wajib diisi.' });
+    }
+
+    await pool.execute(
+      'UPDATE notes SET folder = ? WHERE workspace_key = ? AND folder = ?',
+      [newFolder, workspaceKey, oldFolder]
+    );
+
+    return res.json({ oldFolder, newFolder });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// DELETE /api/notes/folders/:folder (ungroups notes safely)
+router.delete('/folders/:folder', async (req, res, next) => {
+  try {
+    const { workspaceKey } = req;
+    const folder = typeof req.params.folder === 'string' ? req.params.folder.trim() : '';
+    if (!folder) {
+      return res.status(400).json({ error: 'Nama grup tidak valid.' });
+    }
+
+    await pool.execute(
+      "UPDATE notes SET folder = '' WHERE workspace_key = ? AND folder = ?",
+      [workspaceKey, folder]
+    );
+
+    return res.json({ message: 'Grup dihapus', folder });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 // GET /api/notes?q=
 router.get('/', async (req, res, next) => {
   try {
@@ -49,17 +105,17 @@ router.get('/', async (req, res, next) => {
     if (q) {
       const pattern = `%${q}%`;
       const [rows] = await pool.execute(
-        `${NOTE_SELECT} WHERE workspace_key = ? AND (title LIKE ? OR content LIKE ?) ORDER BY updated_at DESC, created_at DESC`,
+        `${NOTE_SELECT} WHERE workspace_key = ? AND (title LIKE ? OR content LIKE ?) ORDER BY is_pinned DESC, updated_at DESC, created_at DESC`,
         [workspaceKey, pattern, pattern]
       );
-      return res.json(rows);
+      return res.json(rows.map(normalizeNote));
     }
 
     const [rows] = await pool.execute(
-      `${NOTE_SELECT} WHERE workspace_key = ? ORDER BY updated_at DESC, created_at DESC`,
+      `${NOTE_SELECT} WHERE workspace_key = ? ORDER BY is_pinned DESC, updated_at DESC, created_at DESC`,
       [workspaceKey]
     );
-    return res.json(rows);
+    return res.json(rows.map(normalizeNote));
   } catch (error) {
     return next(error);
   }
@@ -77,7 +133,7 @@ router.get('/:id', async (req, res, next) => {
       return res.status(404).json({ error: 'Catatan tidak ditemukan' });
     }
 
-    return res.json(rows[0]);
+    return res.json(normalizeNote(rows[0]));
   } catch (error) {
     return next(error);
   }
@@ -95,19 +151,20 @@ router.post('/', async (req, res, next) => {
       typeof req.body?.folder === 'string'
         ? req.body.folder.trim().slice(0, 64)
         : '';
+    const isPinned = req.body?.isPinned ? 1 : 0;
     const title = typeof req.body?.title === 'string' ? req.body.title : '';
     const content = typeof req.body?.content === 'string' ? req.body.content : '';
 
     await pool.execute(
-      'INSERT INTO notes (id, workspace_key, folder, title, content) VALUES (?, ?, ?, ?, ?)',
-      [id, workspaceKey, folder, title, content]
+      'INSERT INTO notes (id, workspace_key, folder, is_pinned, title, content) VALUES (?, ?, ?, ?, ?, ?)',
+      [id, workspaceKey, folder, isPinned, title, content]
     );
 
     const [rows] = await pool.execute(
       `${NOTE_SELECT} WHERE id = ? AND workspace_key = ?`,
       [id, workspaceKey]
     );
-    return res.status(201).json(rows[0]);
+    return res.status(201).json(normalizeNote(rows[0]));
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'ID catatan sudah digunakan' });
@@ -135,21 +192,29 @@ router.put('/:id', async (req, res, next) => {
       typeof req.body?.folder === 'string'
         ? req.body.folder.trim().slice(0, 64)
         : current.folder;
+    const isPinned =
+      typeof req.body?.isPinned === 'boolean'
+        ? req.body.isPinned
+          ? 1
+          : 0
+        : current.isPinned
+          ? 1
+          : 0;
     const title =
       typeof req.body?.title === 'string' ? req.body.title : current.title;
     const content =
       typeof req.body?.content === 'string' ? req.body.content : current.content;
 
     await pool.execute(
-      'UPDATE notes SET folder = ?, title = ?, content = ? WHERE id = ? AND workspace_key = ?',
-      [folder, title, content, id, workspaceKey]
+      'UPDATE notes SET folder = ?, is_pinned = ?, title = ?, content = ? WHERE id = ? AND workspace_key = ?',
+      [folder, isPinned, title, content, id, workspaceKey]
     );
 
     const [updated] = await pool.execute(
       `${NOTE_SELECT} WHERE id = ? AND workspace_key = ?`,
       [id, workspaceKey]
     );
-    return res.json(updated[0]);
+    return res.json(normalizeNote(updated[0]));
   } catch (error) {
     return next(error);
   }

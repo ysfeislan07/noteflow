@@ -7,12 +7,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   Check,
+  CheckCheck,
   Copy,
   Eraser,
   FileDown,
   FileText,
   Folder,
   FolderPlus,
+  ListTodo,
   Loader2,
   Maximize2,
   Menu,
@@ -20,11 +22,14 @@ import {
   Moon,
   MoreHorizontal,
   PanelLeftOpen,
+  Pin,
   Plus,
   RefreshCw,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { NOTE_TEMPLATES, type NoteTemplate } from '../data/templates';
 import type { Note, SaveStatus } from '../types/note';
 import {
   downloadNoteAsMarkdown,
@@ -47,11 +52,13 @@ interface EditorAreaProps {
   onToggleTheme: () => void;
   onUpdateNote: (
     id: string,
-    patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
+    patch: Partial<Pick<Note, 'folder' | 'isPinned' | 'title' | 'content'>>
   ) => void;
   onCopyNote: (note: Note, plainText: string) => void;
+  onCopyUnchecked: (note: Note) => void;
   onCreateNote: () => void;
   onClearNote: (id: string) => void;
+  onClearCompletedTasks: (id: string, nextHtml: string) => void;
   onRetryConnection: () => void;
 }
 
@@ -60,7 +67,7 @@ interface NoteEditorCanvasProps {
   folders: string[];
   onUpdateNote: (
     id: string,
-    patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
+    patch: Partial<Pick<Note, 'folder' | 'isPinned' | 'title' | 'content'>>
   ) => void;
   onEditorReady: (editor: Editor | null) => void;
 }
@@ -145,6 +152,25 @@ function NoteEditorCanvas({
       editor.commands.setContent(note.content, { emitUpdate: false });
     }
   }, [editor, note.content]);
+
+  const handleApplyTemplate = (tpl: NoteTemplate) => {
+    if (!editor) return;
+    editor.commands.setContent(tpl.content, { emitUpdate: true });
+    if (!note.title.trim()) {
+      onUpdateNote(note.id, {
+        title: tpl.defaultTitle(),
+        content: editor.getHTML(),
+      });
+    } else {
+      onUpdateNote(note.id, { content: editor.getHTML() });
+    }
+    editor.commands.focus('end');
+  };
+
+  const isNoteBodyEmpty =
+    !editor?.getText({ blockSeparator: '\n' }).trim() &&
+    !note.content.includes('data-type="taskList"') &&
+    !note.content.includes('<li>');
 
   return (
     <motion.div
@@ -248,9 +274,43 @@ function NoteEditorCanvas({
             )}
           </AnimatePresence>
         </div>
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateNote(note.id, { isPinned: !note.isPinned })
+          }
+          title={note.isPinned ? 'Lepas pin catatan' : 'Sematkan catatan'}
+          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition-colors ${
+            note.isPinned
+              ? 'border-[#6366F1]/30 bg-[#6366F1]/10 text-[#6366F1] hover:bg-[#6366F1]/15'
+              : 'border-[var(--nf-border)] bg-[var(--nf-surface)] text-[var(--nf-muted)] hover:border-[var(--nf-border-hover)] hover:text-[var(--nf-text)]'
+          }`}
+        >
+          <Pin className="h-3 w-3" />
+          <span>{note.isPinned ? 'Disematkan' : 'Pin'}</span>
+        </button>
       </div>
 
       <EditorContent editor={editor} />
+
+      {isNoteBodyEmpty && (
+        <div className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-[var(--nf-border)]/60 pt-4">
+          <span className="mr-1 inline-flex items-center gap-1 text-[11px] text-[var(--nf-subtle)]">
+            <Sparkles className="h-3 w-3 text-[#6366F1]" />
+            <span>Template cepat:</span>
+          </span>
+          {NOTE_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => handleApplyTemplate(tpl)}
+              className="rounded-md border border-[var(--nf-border)] bg-[var(--nf-surface)] px-2.5 py-1 text-[11px] text-[var(--nf-muted)] transition-colors hover:border-[var(--nf-border-hover)] hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
+            >
+              {tpl.label}
+            </button>
+          ))}
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -269,8 +329,10 @@ export function EditorArea({
   onToggleTheme,
   onUpdateNote,
   onCopyNote,
+  onCopyUnchecked,
   onCreateNote,
   onClearNote,
+  onClearCompletedTasks,
   onRetryConnection,
 }: EditorAreaProps) {
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null);
@@ -331,6 +393,29 @@ export function EditorArea({
     if (!note) return;
     activeEditor?.commands.clearContent(true);
     onClearNote(note.id);
+    setIsMenuOpen(false);
+  };
+
+  const handleClearCheckedTasks = () => {
+    if (!note) return;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(note.content, 'text/html');
+    const checkedItems = doc.querySelectorAll(
+      'ul[data-type="taskList"] > li[data-checked="true"]'
+    );
+    if (checkedItems.length === 0) {
+      setIsMenuOpen(false);
+      return;
+    }
+    checkedItems.forEach((item) => item.remove());
+    doc.querySelectorAll('ul[data-type="taskList"]').forEach((list) => {
+      if (list.children.length === 0) {
+        list.remove();
+      }
+    });
+    const nextHtml = doc.body.innerHTML;
+    activeEditor?.commands.setContent(nextHtml, { emitUpdate: false });
+    onClearCompletedTasks(note.id, nextHtml);
     setIsMenuOpen(false);
   };
 
@@ -492,6 +577,31 @@ export function EditorArea({
                         type="button"
                         role="menuitem"
                         onClick={() => {
+                          onCopyUnchecked(note);
+                          setIsMenuOpen(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
+                      >
+                        <ListTodo className="h-3.5 w-3.5 text-[var(--nf-muted)]" />
+                        <span>Salin Checklist Belum Selesai</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleClearCheckedTasks}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-[var(--nf-text)] transition-colors hover:bg-[var(--nf-surface-hover)]"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5 text-[var(--nf-muted)]" />
+                        <span>Bersihkan Checklist Selesai</span>
+                      </button>
+
+                      <div className="my-1 border-t border-[var(--nf-border)]" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
                           downloadNoteAsMarkdown(note);
                           setIsMenuOpen(false);
                         }}
@@ -624,7 +734,7 @@ export function EditorArea({
       {note && !isFocusMode && (
         <footer className="flex min-h-8 shrink-0 items-center justify-end border-t border-[var(--nf-border)]/70 px-6 pb-[env(safe-area-inset-bottom)] text-[11px] text-[var(--nf-subtle)] sm:justify-between">
           <span className="hidden sm:inline">
-            Ctrl+Shift+T untuk timestamp · Ctrl+\ untuk Focus Mode
+            Ctrl+K cari cepat · Ctrl+Shift+T timestamp · Ctrl+\ Focus Mode
           </span>
           <span>
             {wordCount} kata · {charCount} karakter

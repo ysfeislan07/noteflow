@@ -7,6 +7,8 @@ import {
   Folder,
   FolderOpen,
   PanelLeftClose,
+  Pencil,
+  Pin,
   Plus,
   QrCode,
   Search,
@@ -39,6 +41,9 @@ interface SidebarProps {
   onResizeSidebar: (width: number) => void;
   onCreateNote: (folder?: string) => void;
   onDeleteNote: (id: string) => void;
+  onTogglePinNote: (id: string, nextPinned: boolean) => void;
+  onRenameFolder: (oldFolder: string, newFolder: string) => void;
+  onDeleteFolder: (folder: string) => void;
   onToggleCollapse: () => void;
   onOpenQrSync: () => void;
 }
@@ -61,10 +66,18 @@ export function Sidebar({
   onResizeSidebar,
   onCreateNote,
   onDeleteNote,
+  onTogglePinNote,
+  onRenameFolder,
+  onDeleteFolder,
   onToggleCollapse,
   onOpenQrSync,
 }: SidebarProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editingFolder, setEditingFolder] = useState<string | null>(null);
+  const [editingFolderValue, setEditingFolderValue] = useState('');
+  const [confirmDeleteFolder, setConfirmDeleteFolder] = useState<string | null>(
+    null
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
@@ -195,16 +208,21 @@ export function Sidebar({
             }`}
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium leading-snug">
-              {note.title.trim() || 'Tanpa Judul'}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-[13px] font-medium leading-snug">
+                {note.title.trim() || 'Tanpa Judul'}
+              </p>
+              {note.isPinned && (
+                <Pin className="h-3 w-3 shrink-0 text-[#6366F1]" />
+              )}
+            </div>
             <p className="mt-0.5 truncate text-[11px] text-[var(--nf-subtle)]">
               {formatRelativeTime(note.updatedAt)}
             </p>
           </div>
         </button>
 
-        {/* Hover delete & inline lightweight confirmation */}
+        {/* Hover pin / delete & inline lightweight confirmation */}
         <div className="flex shrink-0 items-center pr-1.5">
           {isConfirming ? (
             <div className="flex items-center gap-0.5 rounded-md border border-[var(--nf-border)] bg-[var(--nf-surface)] p-0.5">
@@ -231,18 +249,38 @@ export function Sidebar({
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setConfirmDeleteId(note.id);
-              }}
-              title="Hapus catatan"
-              aria-label={`Hapus ${note.title.trim() || 'catatan'}`}
-              className="rounded-md p-1.5 text-[var(--nf-subtle)] opacity-100 transition-opacity hover:bg-[var(--nf-border)] hover:text-red-500 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePinNote(note.id, !note.isPinned);
+                }}
+                title={note.isPinned ? 'Lepas pin' : 'Sematkan catatan'}
+                aria-label={
+                  note.isPinned ? 'Lepas pin catatan' : 'Sematkan catatan'
+                }
+                className={`rounded-md p-1 transition-opacity hover:bg-[var(--nf-border)] hover:text-[#6366F1] focus:opacity-100 ${
+                  note.isPinned
+                    ? 'text-[#6366F1] opacity-100'
+                    : 'text-[var(--nf-subtle)] opacity-100 md:opacity-0 md:group-hover:opacity-100'
+                }`}
+              >
+                <Pin className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmDeleteId(note.id);
+                }}
+                title="Hapus catatan"
+                aria-label={`Hapus ${note.title.trim() || 'catatan'}`}
+                className="rounded-md p-1 text-[var(--nf-subtle)] opacity-100 transition-opacity hover:bg-[var(--nf-border)] hover:text-red-500 focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -425,54 +463,151 @@ export function Sidebar({
 
               return (
                 <div key={folder} className="space-y-0.5">
-                  <div
-                    className={`group flex items-center rounded-lg transition-colors ${
-                      hasActiveChild && !isExpanded
-                        ? 'bg-[var(--nf-surface-hover)]/80 text-[var(--nf-text)]'
-                        : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface-hover)]/60 hover:text-[var(--nf-text)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleFolder(folder)}
-                      aria-expanded={isExpanded}
-                      className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2.5 pl-2 text-left transition-all duration-150 md:group-hover:pr-1"
-                    >
-                      <ChevronRight
-                        className={`h-3.5 w-3.5 shrink-0 text-[var(--nf-subtle)] transition-transform duration-150 ${
-                          isExpanded ? 'rotate-90 text-[var(--nf-muted)]' : ''
-                        }`}
-                      />
-                      {isExpanded ? (
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
-                      ) : (
-                        <Folder className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
-                      )}
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-                        {folder}
-                      </span>
-                      <span className="shrink-0 text-[11px] tabular-nums text-[var(--nf-subtle)]">
-                        {folderNotes.length}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setExpandedFolders((prev) => ({
-                          ...prev,
-                          [folder]: true,
-                        }));
-                        onCreateNote(folder);
+                  {editingFolder === folder ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const trimmed = editingFolderValue.trim();
+                        if (trimmed && trimmed !== folder) {
+                          onRenameFolder(folder, trimmed);
+                        }
+                        setEditingFolder(null);
                       }}
-                      title={`Buat catatan di ${folder}`}
-                      aria-label={`Buat catatan baru di grup ${folder}`}
-                      className="mr-1.5 flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-md text-[var(--nf-subtle)] opacity-100 transition-all duration-150 hover:bg-[var(--nf-border)] hover:text-[var(--nf-text)] focus:mr-1.5 focus:w-6 focus:opacity-100 md:mr-0 md:w-0 md:opacity-0 md:group-hover:mr-1.5 md:group-hover:w-6 md:group-hover:opacity-100"
+                      className="flex items-center gap-1 rounded-lg border border-[#6366F1]/50 bg-[var(--nf-bg)] px-2 py-1"
                     >
-                      <Plus className="h-3.5 w-3.5 shrink-0" />
-                    </button>
-                  </div>
+                      <input
+                        type="text"
+                        autoFocus
+                        value={editingFolderValue}
+                        onChange={(e) => setEditingFolderValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            setEditingFolder(null);
+                          }
+                        }}
+                        maxLength={64}
+                        aria-label="Nama grup baru"
+                        className="min-w-0 flex-1 bg-transparent text-xs text-[var(--nf-text)] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        title="Simpan nama grup"
+                        className="rounded p-1 text-[#6366F1] hover:bg-[#6366F1]/15"
+                      >
+                        <Check className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingFolder(null)}
+                        title="Batal"
+                        className="rounded p-1 text-[var(--nf-subtle)] hover:text-[var(--nf-text)]"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </form>
+                  ) : (
+                    <div
+                      className={`group flex items-center rounded-lg transition-colors ${
+                        hasActiveChild && !isExpanded
+                          ? 'bg-[var(--nf-surface-hover)]/80 text-[var(--nf-text)]'
+                          : 'text-[var(--nf-muted)] hover:bg-[var(--nf-surface-hover)]/60 hover:text-[var(--nf-text)]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleFolder(folder)}
+                        aria-expanded={isExpanded}
+                        className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-2.5 pl-2 text-left transition-all duration-150 md:group-hover:pr-1"
+                      >
+                        <ChevronRight
+                          className={`h-3.5 w-3.5 shrink-0 text-[var(--nf-subtle)] transition-transform duration-150 ${
+                            isExpanded ? 'rotate-90 text-[var(--nf-muted)]' : ''
+                          }`}
+                        />
+                        {isExpanded ? (
+                          <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                        ) : (
+                          <Folder className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
+                          {folder}
+                        </span>
+                        <span className="shrink-0 text-[11px] tabular-nums text-[var(--nf-subtle)]">
+                          {folderNotes.length}
+                        </span>
+                      </button>
+
+                      {confirmDeleteFolder === folder ? (
+                        <div className="mr-1.5 flex items-center gap-0.5 rounded-md border border-[var(--nf-border)] bg-[var(--nf-surface)] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteFolder(folder);
+                              setConfirmDeleteFolder(null);
+                            }}
+                            title="Hapus grup (catatan tetap aman)"
+                            aria-label="Konfirmasi hapus grup"
+                            className="rounded p-1 text-red-500 transition-colors hover:bg-red-500/15"
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteFolder(null)}
+                            title="Batal"
+                            aria-label="Batal hapus grup"
+                            className="rounded p-1 text-[var(--nf-muted)] transition-colors hover:bg-[var(--nf-surface-hover)] hover:text-[var(--nf-text)]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex shrink-0 items-center overflow-hidden transition-all duration-150 md:w-0 md:opacity-0 md:group-hover:mr-1 md:group-hover:w-auto md:group-hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setExpandedFolders((prev) => ({
+                                ...prev,
+                                [folder]: true,
+                              }));
+                              onCreateNote(folder);
+                            }}
+                            title={`Buat catatan di ${folder}`}
+                            aria-label={`Buat catatan baru di grup ${folder}`}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--nf-subtle)] hover:bg-[var(--nf-border)] hover:text-[var(--nf-text)]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingFolder(folder);
+                              setEditingFolderValue(folder);
+                            }}
+                            title={`Ganti nama grup ${folder}`}
+                            aria-label={`Ganti nama grup ${folder}`}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--nf-subtle)] hover:bg-[var(--nf-border)] hover:text-[var(--nf-text)]"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteFolder(folder);
+                            }}
+                            title={`Hapus grup ${folder}`}
+                            aria-label={`Hapus grup ${folder}`}
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--nf-subtle)] hover:bg-[var(--nf-border)] hover:text-red-500"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <AnimatePresence initial={false}>
                     {isExpanded && (
