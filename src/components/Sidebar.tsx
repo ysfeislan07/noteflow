@@ -253,10 +253,16 @@ export function Sidebar({
     <div className="flex h-full w-full flex-col">
       {/* Header */}
       <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-[var(--nf-border)] px-4 pt-[env(safe-area-inset-top)]">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#6366F1]" />
-          <span className="text-xs font-semibold tracking-widest text-[var(--nf-text)]">
-            NOTEFLOW
+        <div className="flex flex-col leading-none">
+          <div className="flex items-baseline text-[15px] font-semibold tracking-tight">
+            <span className="text-[var(--nf-text)]">Note</span>
+            <span className="text-[#6366F1]">Flow</span>
+          </div>
+          <span className="mt-1 text-[10px] tracking-wide text-[var(--nf-subtle)]">
+            Crafted by{' '}
+            <span className="font-medium text-[var(--nf-muted)]">
+              yusufeislan
+            </span>
           </span>
         </div>
 
