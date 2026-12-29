@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowUpDown,
   Check,
   FileText,
+  Folder,
   PanelLeftClose,
   Plus,
   QrCode,
@@ -10,15 +12,29 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Note } from '../types/note';
 import { formatRelativeTime } from '../utils/formatTime';
+import {
+  FOLDER_SORT_LABELS,
+  NOTE_SORT_LABELS,
+  sortNotes,
+  type FolderSortOption,
+  type NoteSortOption,
+} from '../utils/sortNotes';
 
 interface SidebarProps {
   notes: Note[];
   activeNoteId: string | null;
+  folders: string[];
+  selectedFolder: string;
+  noteSort: NoteSortOption;
+  folderSort: FolderSortOption;
   isCollapsed: boolean;
   onSelectNote: (id: string) => void;
+  onSelectFolder: (folder: string) => void;
+  onChangeNoteSort: (sort: NoteSortOption) => void;
+  onChangeFolderSort: (sort: FolderSortOption) => void;
   onCreateNote: () => void;
   onDeleteNote: (id: string) => void;
   onToggleCollapse: () => void;
@@ -32,8 +48,15 @@ function stripHtml(html: string): string {
 export function Sidebar({
   notes,
   activeNoteId,
+  folders,
+  selectedFolder,
+  noteSort,
+  folderSort,
   isCollapsed,
   onSelectNote,
+  onSelectFolder,
+  onChangeNoteSort,
+  onChangeFolderSort,
   onCreateNote,
   onDeleteNote,
   onToggleCollapse,
@@ -41,16 +64,58 @@ export function Sidebar({
 }: SidebarProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isSortMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        sortMenuRef.current &&
+        !sortMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsSortMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSortMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isSortMenuOpen]);
+
+  const hasUncategorized = useMemo(
+    () => notes.some((n) => !n.folder?.trim()),
+    [notes]
+  );
 
   const filteredNotes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter((note) => {
+    const matched = notes.filter((note) => {
+      const noteFolder = note.folder?.trim() || '';
+      if (selectedFolder === 'NONE' && noteFolder !== '') return false;
+      if (
+        selectedFolder !== 'ALL' &&
+        selectedFolder !== 'NONE' &&
+        noteFolder !== selectedFolder
+      ) {
+        return false;
+      }
+
+      if (!q) return true;
       const titleMatch = note.title.toLowerCase().includes(q);
       const bodyMatch = stripHtml(note.content).toLowerCase().includes(q);
-      return titleMatch || bodyMatch;
+      const folderMatch = noteFolder.toLowerCase().includes(q);
+      return titleMatch || bodyMatch || folderMatch;
     });
-  }, [notes, searchQuery]);
+    return sortNotes(matched, noteSort);
+  }, [notes, noteSort, searchQuery, selectedFolder]);
 
   const sidebarContent = (
     <div className="flex h-full w-full flex-col md:w-64">
@@ -74,7 +139,7 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Primary Action + Quick Search */}
+      {/* Primary Action + Quick Search + Group Filter */}
       <div className="space-y-2.5 p-3">
         <button
           type="button"
@@ -112,21 +177,165 @@ export function Sidebar({
             </button>
           )}
         </div>
+
+        {/* Group / Folder Filter Pills */}
+        {folders.length > 0 && (
+          <div
+            className="flex touch-pan-x items-center gap-1 overflow-x-auto pb-0.5"
+            role="tablist"
+            aria-label="Filter grup catatan"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedFolder === 'ALL'}
+              onClick={() => onSelectFolder('ALL')}
+              className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                selectedFolder === 'ALL'
+                  ? 'bg-[#6366F1]/18 text-[#818CF8]'
+                  : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
+              }`}
+            >
+              Semua
+            </button>
+
+            {folders.map((folder) => {
+              const active = selectedFolder === folder;
+              return (
+                <button
+                  key={folder}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onSelectFolder(folder)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? 'bg-[#6366F1]/18 text-[#818CF8]'
+                      : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
+                  }`}
+                >
+                  <Folder className="h-2.5 w-2.5" />
+                  <span className="max-w-[96px] truncate">{folder}</span>
+                </button>
+              );
+            })}
+
+            {hasUncategorized && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedFolder === 'NONE'}
+                onClick={() => onSelectFolder('NONE')}
+                className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                  selectedFolder === 'NONE'
+                    ? 'bg-[#6366F1]/18 text-[#818CF8]'
+                    : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
+                }`}
+              >
+                Lainnya
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Notes List */}
       <div className="flex-1 overflow-y-auto px-2 pb-4">
-        <div className="px-2 py-1 text-[11px] font-medium tracking-wider text-[#71717A] uppercase">
-          {searchQuery
-            ? `Hasil (${filteredNotes.length})`
-            : `Scratchpad (${notes.length})`}
+        <div className="flex items-center justify-between px-2 py-1">
+          <span className="truncate text-[11px] font-medium tracking-wider text-[#71717A] uppercase">
+            {searchQuery
+              ? `Hasil (${filteredNotes.length})`
+              : selectedFolder === 'ALL'
+                ? `Scratchpad (${filteredNotes.length})`
+                : selectedFolder === 'NONE'
+                  ? `Lainnya (${filteredNotes.length})`
+                  : `${selectedFolder} (${filteredNotes.length})`}
+          </span>
+
+          <div className="relative" ref={sortMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsSortMenuOpen((prev) => !prev)}
+              title="Urutkan catatan & grup"
+              aria-label="Urutkan catatan dan grup"
+              aria-expanded={isSortMenuOpen}
+              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
+                isSortMenuOpen
+                  ? 'bg-[#17171C] text-[#F4F4F5]'
+                  : 'text-[#71717A] hover:bg-[#17171C] hover:text-[#F4F4F5]'
+              }`}
+            >
+              <ArrowUpDown className="h-3 w-3" />
+            </button>
+
+            <AnimatePresence>
+              {isSortMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={{ duration: 0.14, ease: 'easeOut' }}
+                  className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-lg border border-[#1F1F24] bg-[#111114] p-1.5 shadow-xl"
+                >
+                  <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[#71717A] uppercase">
+                    Urutkan Catatan
+                  </div>
+                  {(Object.keys(NOTE_SORT_LABELS) as NoteSortOption[]).map(
+                    (opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          onChangeNoteSort(opt);
+                          setIsSortMenuOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                      >
+                        <span>{NOTE_SORT_LABELS[opt]}</span>
+                        {noteSort === opt && (
+                          <Check className="h-3 w-3 text-[#6366F1]" />
+                        )}
+                      </button>
+                    )
+                  )}
+
+                  {folders.length > 1 && (
+                    <>
+                      <div className="my-1 border-t border-[#1F1F24]" />
+                      <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[#71717A] uppercase">
+                        Urutkan Grup
+                      </div>
+                      {(
+                        Object.keys(FOLDER_SORT_LABELS) as FolderSortOption[]
+                      ).map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            onChangeFolderSort(opt);
+                            setIsSortMenuOpen(false);
+                          }}
+                          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                        >
+                          <span>{FOLDER_SORT_LABELS[opt]}</span>
+                          {folderSort === opt && (
+                            <Check className="h-3 w-3 text-[#6366F1]" />
+                          )}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         {filteredNotes.length === 0 ? (
           <p className="px-2.5 py-6 text-center text-xs text-[#71717A]">
             {searchQuery
               ? 'Tidak ada catatan yang cocok.'
-              : 'Belum ada catatan.'}
+              : 'Belum ada catatan di grup ini.'}
           </p>
         ) : (
           <nav className="mt-1 space-y-0.5" aria-label="Daftar catatan">
@@ -134,6 +343,7 @@ export function Sidebar({
               {filteredNotes.map((note) => {
                 const isActive = note.id === activeNoteId;
                 const isConfirming = confirmDeleteId === note.id;
+                const noteFolder = note.folder?.trim();
 
                 return (
                   <motion.div
@@ -167,9 +377,20 @@ export function Sidebar({
                         <p className="truncate text-[13px] font-medium leading-snug">
                           {note.title.trim() || 'Tanpa Judul'}
                         </p>
-                        <p className="mt-0.5 truncate text-[11px] text-[#71717A]">
-                          {formatRelativeTime(note.updatedAt)}
-                        </p>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#71717A]">
+                          <span className="shrink-0">
+                            {formatRelativeTime(note.updatedAt)}
+                          </span>
+                          {selectedFolder === 'ALL' && noteFolder && (
+                            <>
+                              <span>·</span>
+                              <span className="inline-flex min-w-0 items-center gap-1 truncate text-[#A1A1AA]/80">
+                                <Folder className="h-2.5 w-2.5 shrink-0 text-[#6366F1]/80" />
+                                <span className="truncate">{noteFolder}</span>
+                              </span>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </button>
 

@@ -61,22 +61,41 @@ let schemaPromise = null;
 
 function ensureNotesTable() {
   if (!schemaPromise) {
-    schemaPromise = pool
-      .query(`
+    schemaPromise = (async () => {
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS notes (
           id VARCHAR(64) PRIMARY KEY,
           workspace_key VARCHAR(64) NOT NULL,
+          folder VARCHAR(64) NOT NULL DEFAULT '',
           title VARCHAR(255) NOT NULL DEFAULT '',
           content LONGTEXT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          INDEX idx_notes_workspace_key (workspace_key)
+          INDEX idx_notes_workspace_key (workspace_key),
+          INDEX idx_notes_workspace_folder (workspace_key, folder)
         )
-      `)
-      .catch((err) => {
-        schemaPromise = null;
-        throw err;
-      });
+      `);
+
+      // Ensure folder column exists for existing databases (compatible with MySQL 8 & MariaDB)
+      const [cols] = await pool.query(
+        `SELECT COUNT(*) AS cnt
+         FROM information_schema.columns
+         WHERE table_schema = DATABASE()
+           AND table_name = 'notes'
+           AND column_name = 'folder'`
+      );
+      if (Number(cols[0]?.cnt ?? 0) === 0) {
+        await pool.query(
+          "ALTER TABLE notes ADD COLUMN folder VARCHAR(64) NOT NULL DEFAULT '' AFTER workspace_key"
+        );
+        await pool.query(
+          'CREATE INDEX idx_notes_workspace_folder ON notes (workspace_key, folder)'
+        );
+      }
+    })().catch((err) => {
+      schemaPromise = null;
+      throw err;
+    });
   }
   return schemaPromise;
 }

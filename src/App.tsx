@@ -1,11 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorArea } from './components/EditorArea';
 import { QrSyncModal } from './components/QrSyncModal';
 import { Sidebar } from './components/Sidebar';
 import { Toast, type ToastState } from './components/Toast';
 import { useNotesApi } from './hooks/useNotesApi';
 import type { Note } from './types/note';
+import {
+  sortFolders,
+  type FolderSortOption,
+  type NoteSortOption,
+} from './utils/sortNotes';
 import { resolveInitialWorkspaceKey } from './utils/workspaceKey';
+
+const SORT_PREFS_KEY = 'noteflow_sort_prefs_v1';
+
+function loadSortPrefs(): {
+  noteSort: NoteSortOption;
+  folderSort: FolderSortOption;
+} {
+  try {
+    const raw = localStorage.getItem(SORT_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        noteSort: parsed.noteSort || 'updated-desc',
+        folderSort: parsed.folderSort || 'alpha-asc',
+      };
+    }
+  } catch {
+    // Ignore storage error
+  }
+  return { noteSort: 'updated-desc', folderSort: 'alpha-asc' };
+}
 
 function prepareHtmlForGoogleDocs(html: string): string {
   const parser = new DOMParser();
@@ -90,6 +116,36 @@ export function App() {
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [isFocusMode, setIsFocusMode] = useState(false);
+  const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
+  const [noteSort, setNoteSort] = useState<NoteSortOption>(
+    () => loadSortPrefs().noteSort
+  );
+  const [folderSort, setFolderSort] = useState<FolderSortOption>(
+    () => loadSortPrefs().folderSort
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SORT_PREFS_KEY,
+        JSON.stringify({ noteSort, folderSort })
+      );
+    } catch {
+      // Ignore storage error
+    }
+  }, [noteSort, folderSort]);
+
+  const folders = useMemo(
+    () => sortFolders(notes, folderSort),
+    [notes, folderSort]
+  );
+
+  const activeFolderFilter =
+    selectedFolder === 'ALL' ||
+    selectedFolder === 'NONE' ||
+    folders.includes(selectedFolder)
+      ? selectedFolder
+      : 'ALL';
 
   useEffect(() => {
     return () => {
@@ -112,11 +168,15 @@ export function App() {
   );
 
   const handleCreateNote = useCallback(async () => {
-    const created = await createNote();
+    const defaultFolder =
+      activeFolderFilter !== 'ALL' && activeFolderFilter !== 'NONE'
+        ? activeFolderFilter
+        : '';
+    const created = await createNote(defaultFolder);
     if (created && window.innerWidth < 768) {
       setIsSidebarCollapsed(true);
     }
-  }, [createNote]);
+  }, [activeFolderFilter, createNote]);
 
   // Global shortcuts: Alt+N (New Note), Ctrl+\ (Focus Mode), Escape (Exit Focus Mode)
   useEffect(() => {
@@ -194,8 +254,15 @@ export function App() {
       <Sidebar
         notes={notes}
         activeNoteId={activeNoteId}
+        folders={folders}
+        selectedFolder={activeFolderFilter}
+        noteSort={noteSort}
+        folderSort={folderSort}
         isCollapsed={isSidebarCollapsed || isFocusMode}
         onSelectNote={handleSelectNote}
+        onSelectFolder={setSelectedFolder}
+        onChangeNoteSort={setNoteSort}
+        onChangeFolderSort={setFolderSort}
         onCreateNote={handleCreateNote}
         onDeleteNote={handleDeleteNote}
         onToggleCollapse={() => setIsSidebarCollapsed(true)}
@@ -204,6 +271,7 @@ export function App() {
 
       <EditorArea
         note={activeNote}
+        folders={folders}
         isLoading={isLoading}
         connectionError={connectionError}
         isSidebarCollapsed={isSidebarCollapsed}

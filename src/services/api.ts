@@ -70,6 +70,7 @@ export async function fetchNotes(
 
 export async function createNoteApi(payload?: {
   id?: string;
+  folder?: string;
   title?: string;
   content?: string;
 }): Promise<Note> {
@@ -81,7 +82,7 @@ export async function createNoteApi(payload?: {
 
 export async function updateNoteApi(
   id: string,
-  payload: Partial<Pick<Note, 'title' | 'content'>>
+  payload: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
 ): Promise<Note> {
   return request<Note>(`/notes/${encodeURIComponent(id)}`, {
     method: 'PUT',

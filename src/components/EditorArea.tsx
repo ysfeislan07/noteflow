@@ -11,6 +11,8 @@ import {
   Eraser,
   FileDown,
   FileText,
+  Folder,
+  FolderPlus,
   Loader2,
   Maximize2,
   Menu,
@@ -20,7 +22,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Note, SaveStatus } from '../types/note';
 import {
   downloadNoteAsMarkdown,
@@ -31,6 +33,7 @@ import { EditorToolbar } from './EditorToolbar';
 
 interface EditorAreaProps {
   note: Note | undefined;
+  folders: string[];
   isLoading: boolean;
   connectionError: string | null;
   isSidebarCollapsed: boolean;
@@ -38,7 +41,10 @@ interface EditorAreaProps {
   saveStatus: SaveStatus;
   onExpandSidebar: () => void;
   onToggleFocusMode: () => void;
-  onUpdateNote: (id: string, patch: Partial<Pick<Note, 'title' | 'content'>>) => void;
+  onUpdateNote: (
+    id: string,
+    patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
+  ) => void;
   onCopyNote: (note: Note, plainText: string) => void;
   onCreateNote: () => void;
   onClearNote: (id: string) => void;
@@ -47,15 +53,59 @@ interface EditorAreaProps {
 
 interface NoteEditorCanvasProps {
   note: Note;
-  onUpdateNote: (id: string, patch: Partial<Pick<Note, 'title' | 'content'>>) => void;
+  folders: string[];
+  onUpdateNote: (
+    id: string,
+    patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>
+  ) => void;
   onEditorReady: (editor: Editor | null) => void;
 }
 
 function NoteEditorCanvas({
   note,
+  folders,
   onUpdateNote,
   onEditorReady,
 }: NoteEditorCanvasProps) {
+  const [isFolderMenuOpen, setIsFolderMenuOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const folderMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isFolderMenuOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        folderMenuRef.current &&
+        !folderMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsFolderMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFolderMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFolderMenuOpen]);
+
+  const handleAssignFolder = (folder: string) => {
+    onUpdateNote(note.id, { folder: folder.trim() });
+    setNewFolderName('');
+    setIsFolderMenuOpen(false);
+  };
+
+  const handleCreateFolderSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = newFolderName.trim();
+    if (!trimmed) return;
+    handleAssignFolder(trimmed);
+  };
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -110,8 +160,90 @@ function NoteEditorCanvas({
         className="w-full bg-transparent text-xl font-semibold tracking-tight text-[#F4F4F5] placeholder-[#71717A] focus:outline-none sm:text-3xl"
       />
 
-      <div className="mt-1.5 mb-5 flex items-center gap-2 text-xs text-[#71717A] sm:mt-2 sm:mb-6">
+      <div className="mt-1.5 mb-5 flex flex-wrap items-center gap-2 text-xs text-[#71717A] sm:mt-2 sm:mb-6">
         <span>Diubah {formatRelativeTime(note.updatedAt)}</span>
+        <span>·</span>
+
+        <div className="relative" ref={folderMenuRef}>
+          <button
+            type="button"
+            onClick={() => setIsFolderMenuOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] transition-colors ${
+              note.folder?.trim()
+                ? 'border-[#6366F1]/30 bg-[#6366F1]/10 text-[#818CF8] hover:bg-[#6366F1]/15'
+                : 'border-[#1F1F24] bg-[#111114] text-[#A1A1AA] hover:border-[#2E2E36] hover:text-[#F4F4F5]'
+            }`}
+          >
+            <Folder className="h-3 w-3" />
+            <span>{note.folder?.trim() || 'Tambah ke grup'}</span>
+          </button>
+
+          <AnimatePresence>
+            {isFolderMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                transition={{ duration: 0.14, ease: 'easeOut' }}
+                className="absolute left-0 z-30 mt-1.5 w-56 overflow-hidden rounded-lg border border-[#1F1F24] bg-[#111114] p-1.5 shadow-xl"
+              >
+                <form onSubmit={handleCreateFolderSubmit} className="mb-1.5 flex gap-1">
+                  <input
+                    type="text"
+                    value={newFolderName}
+                    onChange={(e) => setNewFolderName(e.target.value)}
+                    placeholder="Nama grup baru..."
+                    maxLength={64}
+                    className="min-w-0 flex-1 rounded-md border border-[#1F1F24] bg-[#0A0A0C] px-2 py-1 text-xs text-[#F4F4F5] placeholder-[#71717A] focus:border-[#6366F1]/60 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newFolderName.trim()}
+                    title="Buat grup"
+                    aria-label="Buat grup baru"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#6366F1] text-[#F4F4F5] transition-colors hover:bg-[#5558E6] disabled:opacity-40"
+                  >
+                    <FolderPlus className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+
+                {folders.length > 0 && (
+                  <div className="max-h-40 space-y-0.5 overflow-y-auto border-t border-[#1F1F24] pt-1">
+                    {folders.map((folder) => {
+                      const active = note.folder?.trim() === folder;
+                      return (
+                        <button
+                          key={folder}
+                          type="button"
+                          onClick={() => handleAssignFolder(folder)}
+                          className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-[#F4F4F5] transition-colors hover:bg-[#17171C]"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Folder className="h-3.5 w-3.5 shrink-0 text-[#6366F1]" />
+                            <span className="truncate">{folder}</span>
+                          </span>
+                          {active && <Check className="h-3 w-3 shrink-0 text-[#6366F1]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {note.folder?.trim() && (
+                  <div className="mt-1 border-t border-[#1F1F24] pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleAssignFolder('')}
+                      className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-[#A1A1AA] transition-colors hover:bg-[#17171C] hover:text-[#F4F4F5]"
+                    >
+                      <span>Keluarkan dari grup</span>
+                    </button>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       <EditorContent editor={editor} />
@@ -121,6 +253,7 @@ function NoteEditorCanvas({
 
 export function EditorArea({
   note,
+  folders,
   isLoading,
   connectionError,
   isSidebarCollapsed,
@@ -432,6 +565,7 @@ export function EditorArea({
             <NoteEditorCanvas
               key={note.id}
               note={note}
+              folders={folders}
               onUpdateNote={onUpdateNote}
               onEditorReady={setActiveEditor}
             />

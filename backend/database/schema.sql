@@ -7,9 +7,11 @@ USE noteflow_db;
 CREATE TABLE IF NOT EXISTS notes (
   id VARCHAR(64) PRIMARY KEY,
   workspace_key VARCHAR(64) NOT NULL,
+  folder VARCHAR(64) NOT NULL DEFAULT '',
   title VARCHAR(255) NOT NULL DEFAULT '',
   content LONGTEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_notes_workspace_key (workspace_key)
+  INDEX idx_notes_workspace_key (workspace_key),
+  INDEX idx_notes_workspace_folder (workspace_key, folder)
 );

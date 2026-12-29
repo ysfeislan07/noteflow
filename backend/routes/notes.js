@@ -5,7 +5,7 @@ const { pool, ensureNotesTable } = require('../config/db');
 const router = express.Router();
 
 const NOTE_SELECT =
-  'SELECT id, workspace_key AS workspaceKey, title, content, created_at AS createdAt, updated_at AS updatedAt FROM notes';
+  'SELECT id, workspace_key AS workspaceKey, folder, title, content, created_at AS createdAt, updated_at AS updatedAt FROM notes';
 
 const WORKSPACE_KEY_REGEX = /^[a-zA-Z0-9_-]{4,64}$/;
 
@@ -91,12 +91,16 @@ router.post('/', async (req, res, next) => {
       typeof req.body?.id === 'string' && req.body.id.trim()
         ? req.body.id.trim().slice(0, 64)
         : `note-${crypto.randomUUID()}`;
+    const folder =
+      typeof req.body?.folder === 'string'
+        ? req.body.folder.trim().slice(0, 64)
+        : '';
     const title = typeof req.body?.title === 'string' ? req.body.title : '';
     const content = typeof req.body?.content === 'string' ? req.body.content : '';
 
     await pool.execute(
-      'INSERT INTO notes (id, workspace_key, title, content) VALUES (?, ?, ?, ?)',
-      [id, workspaceKey, title, content]
+      'INSERT INTO notes (id, workspace_key, folder, title, content) VALUES (?, ?, ?, ?, ?)',
+      [id, workspaceKey, folder, title, content]
     );
 
     const [rows] = await pool.execute(
@@ -127,14 +131,18 @@ router.put('/:id', async (req, res, next) => {
     }
 
     const current = existing[0];
+    const folder =
+      typeof req.body?.folder === 'string'
+        ? req.body.folder.trim().slice(0, 64)
+        : current.folder;
     const title =
       typeof req.body?.title === 'string' ? req.body.title : current.title;
     const content =
       typeof req.body?.content === 'string' ? req.body.content : current.content;
 
     await pool.execute(
-      'UPDATE notes SET title = ?, content = ? WHERE id = ? AND workspace_key = ?',
-      [title, content, id, workspaceKey]
+      'UPDATE notes SET folder = ?, title = ?, content = ? WHERE id = ? AND workspace_key = ?',
+      [folder, title, content, id, workspaceKey]
     );
 
     const [updated] = await pool.execute(

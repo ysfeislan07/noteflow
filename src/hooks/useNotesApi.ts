@@ -23,7 +23,7 @@ export function useNotesApi(
 
   const saveTimersRef = useRef<Map<string, number>>(new Map());
   const pendingPatchesRef = useRef<
-    Map<string, Partial<Pick<Note, 'title' | 'content'>>>
+    Map<string, Partial<Pick<Note, 'folder' | 'title' | 'content'>>>
   >(new Map());
   const lastLocalEditAtRef = useRef<Map<string, number>>(new Map());
 
@@ -153,25 +153,32 @@ export function useNotesApi(
     };
   }, []);
 
-  const createNote = useCallback(async () => {
-    if (!workspaceKey) return null;
-    try {
-      const created = await createNoteApi({ title: '', content: '' });
-      setNotes((prev) => [created, ...prev]);
-      setActiveNoteId(created.id);
-      setConnectionError(null);
-      return created;
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Gagal membuat catatan baru';
-      setSaveStatus('error');
-      onError?.(msg);
-      return null;
-    }
-  }, [onError, workspaceKey]);
+  const createNote = useCallback(
+    async (folder = '') => {
+      if (!workspaceKey) return null;
+      try {
+        const created = await createNoteApi({
+          folder,
+          title: '',
+          content: '',
+        });
+        setNotes((prev) => [created, ...prev]);
+        setActiveNoteId(created.id);
+        setConnectionError(null);
+        return created;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Gagal membuat catatan baru';
+        setSaveStatus('error');
+        onError?.(msg);
+        return null;
+      }
+    },
+    [onError, workspaceKey]
+  );
 
   const updateNote = useCallback(
-    (id: string, patch: Partial<Pick<Note, 'title' | 'content'>>) => {
+    (id: string, patch: Partial<Pick<Note, 'folder' | 'title' | 'content'>>) => {
       if (!workspaceKey) return;
 
       lastLocalEditAtRef.current.set(id, Date.now());
