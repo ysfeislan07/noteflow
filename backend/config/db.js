@@ -66,7 +66,7 @@ function ensureNotesTable() {
         CREATE TABLE IF NOT EXISTS notes (
           id VARCHAR(64) PRIMARY KEY,
           workspace_key VARCHAR(64) NOT NULL,
-          folder VARCHAR(64) NOT NULL DEFAULT '',
+          folder VARCHAR(255) NOT NULL DEFAULT '',
           is_pinned TINYINT(1) NOT NULL DEFAULT 0,
           title VARCHAR(255) NOT NULL DEFAULT '',
           content LONGTEXT,
@@ -79,24 +79,28 @@ function ensureNotesTable() {
 
       // Ensure folder & is_pinned columns exist for existing databases
       const [cols] = await pool.query(
-        `SELECT column_name AS columnName
+        `SELECT column_name AS columnName, character_maximum_length AS maxLen
          FROM information_schema.columns
          WHERE table_schema = DATABASE()
            AND table_name = 'notes'
            AND column_name IN ('folder', 'is_pinned')`
       );
-      const existingCols = new Set(cols.map((c) => c.columnName));
+      const colMap = new Map(cols.map((c) => [c.columnName, Number(c.maxLen || 0)]));
 
-      if (!existingCols.has('folder')) {
+      if (!colMap.has('folder')) {
         await pool.query(
-          "ALTER TABLE notes ADD COLUMN folder VARCHAR(64) NOT NULL DEFAULT '' AFTER workspace_key"
+          "ALTER TABLE notes ADD COLUMN folder VARCHAR(255) NOT NULL DEFAULT '' AFTER workspace_key"
         );
         await pool.query(
           'CREATE INDEX idx_notes_workspace_folder ON notes (workspace_key, folder)'
         );
+      } else if ((colMap.get('folder') ?? 0) < 255) {
+        await pool.query(
+          "ALTER TABLE notes MODIFY COLUMN folder VARCHAR(255) NOT NULL DEFAULT ''"
+        );
       }
 
-      if (!existingCols.has('is_pinned')) {
+      if (!colMap.has('is_pinned')) {
         await pool.query(
           'ALTER TABLE notes ADD COLUMN is_pinned TINYINT(1) NOT NULL DEFAULT 0 AFTER folder'
         );

@@ -222,8 +222,8 @@ function NoteEditorCanvas({
                     type="text"
                     value={newFolderName}
                     onChange={(e) => setNewFolderName(e.target.value)}
-                    placeholder="Nama grup baru..."
-                    maxLength={64}
+                    placeholder="Grup atau Induk/Sub..."
+                    maxLength={255}
                     className="min-w-0 flex-1 rounded-md border border-[var(--nf-border)] bg-[var(--nf-bg)] px-2 py-1 text-xs text-[var(--nf-text)] placeholder-[var(--nf-subtle)] focus:border-[#6366F1]/60 focus:outline-none"
                   />
                   <button

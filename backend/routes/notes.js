@@ -17,6 +17,16 @@ function normalizeNote(row) {
   };
 }
 
+function normalizeFolderPath(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .split('/')
+    .map((seg) => seg.trim())
+    .filter(Boolean)
+    .join('/')
+    .slice(0, 255);
+}
+
 function parseWorkspaceKey(raw) {
   if (typeof raw !== 'string') return null;
   const normalized = raw.trim();
@@ -73,12 +83,8 @@ router.post('/workspace/rotate', async (req, res, next) => {
 router.put('/folders/rename', async (req, res, next) => {
   try {
     const { workspaceKey } = req;
-    const oldFolder =
-      typeof req.body?.oldFolder === 'string' ? req.body.oldFolder.trim() : '';
-    const newFolder =
-      typeof req.body?.newFolder === 'string'
-        ? req.body.newFolder.trim().slice(0, 64)
-        : '';
+    const oldFolder = normalizeFolderPath(req.body?.oldFolder);
+    const newFolder = normalizeFolderPath(req.body?.newFolder);
 
     if (!oldFolder || !newFolder) {
       return res
@@ -86,9 +92,23 @@ router.put('/folders/rename', async (req, res, next) => {
         .json({ error: 'Nama grup lama dan baru wajib diisi.' });
     }
 
+    // Update exact folder and any nested sub-folder paths
     await pool.execute(
-      'UPDATE notes SET folder = ? WHERE workspace_key = ? AND folder = ?',
-      [newFolder, workspaceKey, oldFolder]
+      `UPDATE notes
+       SET folder = CASE
+         WHEN folder = ? THEN ?
+         ELSE CONCAT(?, SUBSTRING(folder, CHAR_LENGTH(?) + 1))
+       END
+       WHERE workspace_key = ? AND (folder = ? OR folder LIKE ?)`,
+      [
+        oldFolder,
+        newFolder,
+        newFolder,
+        oldFolder,
+        workspaceKey,
+        oldFolder,
+        `${oldFolder}/%`,
+      ]
     );
 
     return res.json({ oldFolder, newFolder });
@@ -97,18 +117,46 @@ router.put('/folders/rename', async (req, res, next) => {
   }
 });
 
-// DELETE /api/notes/folders/:folder (ungroups notes safely)
+// DELETE /api/notes/folders?folder=... (ungroups notes safely)
+router.delete('/folders', async (req, res, next) => {
+  try {
+    const { workspaceKey } = req;
+    const folder = normalizeFolderPath(
+      req.query?.folder ?? req.body?.folder
+    );
+    if (!folder) {
+      return res.status(400).json({ error: 'Nama grup tidak valid.' });
+    }
+
+    const parts = folder.split('/');
+    parts.pop();
+    const parentFolder = parts.join('/');
+
+    await pool.execute(
+      `UPDATE notes
+       SET folder = ?
+       WHERE workspace_key = ? AND (folder = ? OR folder LIKE ?)`,
+      [parentFolder, workspaceKey, folder, `${folder}/%`]
+    );
+
+    return res.json({ message: 'Grup dihapus', folder, parentFolder });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// DELETE /api/notes/folders/:folder (fallback for single-segment)
 router.delete('/folders/:folder', async (req, res, next) => {
   try {
     const { workspaceKey } = req;
-    const folder = typeof req.params.folder === 'string' ? req.params.folder.trim() : '';
+    const folder = normalizeFolderPath(req.params.folder);
     if (!folder) {
       return res.status(400).json({ error: 'Nama grup tidak valid.' });
     }
 
     await pool.execute(
-      "UPDATE notes SET folder = '' WHERE workspace_key = ? AND folder = ?",
-      [workspaceKey, folder]
+      "UPDATE notes SET folder = '' WHERE workspace_key = ? AND (folder = ? OR folder LIKE ?)",
+      [workspaceKey, folder, `${folder}/%`]
     );
 
     return res.json({ message: 'Grup dihapus', folder });
@@ -168,10 +216,7 @@ router.post('/', async (req, res, next) => {
       typeof req.body?.id === 'string' && req.body.id.trim()
         ? req.body.id.trim().slice(0, 64)
         : `note-${crypto.randomUUID()}`;
-    const folder =
-      typeof req.body?.folder === 'string'
-        ? req.body.folder.trim().slice(0, 64)
-        : '';
+    const folder = normalizeFolderPath(req.body?.folder);
     const isPinned = req.body?.isPinned ? 1 : 0;
     const title = typeof req.body?.title === 'string' ? req.body.title : '';
     const content = typeof req.body?.content === 'string' ? req.body.content : '';
@@ -211,7 +256,7 @@ router.put('/:id', async (req, res, next) => {
     const current = existing[0];
     const folder =
       typeof req.body?.folder === 'string'
-        ? req.body.folder.trim().slice(0, 64)
+        ? normalizeFolderPath(req.body.folder)
         : current.folder;
     const isPinned =
       typeof req.body?.isPinned === 'boolean'

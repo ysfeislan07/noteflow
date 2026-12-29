@@ -319,17 +319,28 @@ export function useNotesApi(
 
   const renameFolder = useCallback(
     async (oldFolder: string, newFolder: string) => {
-      const trimmedNew = newFolder.trim().slice(0, 64);
-      if (!oldFolder || !trimmedNew || oldFolder === trimmedNew) return false;
+      const trimmedOld = oldFolder.trim();
+      const trimmedNew = newFolder.trim().slice(0, 255);
+      if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) return false;
 
       setNotes((prev) =>
-        prev.map((n) =>
-          n.folder?.trim() === oldFolder ? { ...n, folder: trimmedNew } : n
-        )
+        prev.map((n) => {
+          const cur = n.folder?.trim() || '';
+          if (cur === trimmedOld) {
+            return { ...n, folder: trimmedNew };
+          }
+          if (cur.startsWith(`${trimmedOld}/`)) {
+            return {
+              ...n,
+              folder: `${trimmedNew}${cur.slice(trimmedOld.length)}`,
+            };
+          }
+          return n;
+        })
       );
 
       try {
-        await renameFolderApi(oldFolder, trimmedNew);
+        await renameFolderApi(trimmedOld, trimmedNew);
         return true;
       } catch (err) {
         const msg =
@@ -344,16 +355,25 @@ export function useNotesApi(
 
   const deleteFolder = useCallback(
     async (folder: string) => {
-      if (!folder) return false;
+      const trimmed = folder.trim();
+      if (!trimmed) return false;
+
+      const parts = trimmed.split('/');
+      parts.pop();
+      const parentFolder = parts.join('/');
 
       setNotes((prev) =>
-        prev.map((n) =>
-          n.folder?.trim() === folder ? { ...n, folder: '' } : n
-        )
+        prev.map((n) => {
+          const cur = n.folder?.trim() || '';
+          if (cur === trimmed || cur.startsWith(`${trimmed}/`)) {
+            return { ...n, folder: parentFolder };
+          }
+          return n;
+        })
       );
 
       try {
-        await deleteFolderApi(folder);
+        await deleteFolderApi(trimmed);
         return true;
       } catch (err) {
         const msg =

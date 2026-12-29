@@ -20,9 +20,25 @@ import {
 const SORT_PREFS_KEY = 'noteflow_sort_prefs_v1';
 const SIDEBAR_WIDTH_KEY = 'noteflow_sidebar_width_v1';
 const THEME_STORAGE_KEY = 'noteflow_theme_v1';
+const CUSTOM_FOLDERS_KEY = 'noteflow_custom_folders_v1';
 const DEFAULT_SIDEBAR_WIDTH = 256;
 export const MIN_SIDEBAR_WIDTH = 200;
 export const MAX_SIDEBAR_WIDTH = 460;
+
+function loadCustomFolders(): string[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_FOLDERS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((x): x is string => typeof x === 'string');
+      }
+    }
+  } catch {
+    // Ignore storage error
+  }
+  return [];
+}
 
 type ThemeMode = 'dark' | 'light';
 
@@ -245,6 +261,16 @@ export function App() {
   );
   const [sidebarWidth, setSidebarWidth] = useState<number>(loadSidebarWidth);
   const [theme, setTheme] = useState<ThemeMode>(loadTheme);
+  const [customFolders, setCustomFolders] =
+    useState<string[]>(loadCustomFolders);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_FOLDERS_KEY, JSON.stringify(customFolders));
+    } catch {
+      // Ignore storage error
+    }
+  }, [customFolders]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -284,8 +310,8 @@ export function App() {
   }, [noteSort, folderSort]);
 
   const folders = useMemo(
-    () => sortFolders(notes, folderSort),
-    [notes, folderSort]
+    () => sortFolders(notes, folderSort, customFolders),
+    [customFolders, folderSort, notes]
   );
 
   useEffect(() => {
@@ -455,6 +481,7 @@ export function App() {
         notes={notes}
         activeNoteId={activeNoteId}
         folders={folders}
+        customFolders={customFolders}
         noteSort={noteSort}
         folderSort={folderSort}
         sidebarWidth={sidebarWidth}
@@ -468,12 +495,30 @@ export function App() {
         onTogglePinNote={(id, nextPinned) =>
           updateNote(id, { isPinned: nextPinned })
         }
+        onCreateFolder={(folderPath) => {
+          if (!folderPath) return;
+          setCustomFolders((prev) =>
+            prev.includes(folderPath) ? prev : [...prev, folderPath]
+          );
+        }}
         onRenameFolder={(oldFolder, newFolder) => {
+          setCustomFolders((prev) =>
+            prev.map((f) => {
+              if (f === oldFolder) return newFolder;
+              if (f.startsWith(`${oldFolder}/`)) {
+                return `${newFolder}${f.slice(oldFolder.length)}`;
+              }
+              return f;
+            })
+          );
           void renameFolder(oldFolder, newFolder).then((ok) => {
             if (ok) showToast(`Grup diubah menjadi "${newFolder}"`);
           });
         }}
         onDeleteFolder={(folder) => {
+          setCustomFolders((prev) =>
+            prev.filter((f) => f !== folder && !f.startsWith(`${folder}/`))
+          );
           void deleteFolder(folder).then((ok) => {
             if (ok) showToast(`Grup "${folder}" dihapus`);
           });

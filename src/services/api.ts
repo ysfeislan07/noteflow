@@ -106,7 +106,7 @@ export async function renameFolderApi(
 
 export async function deleteFolderApi(folder: string): Promise<void> {
   await request<{ message: string; folder: string }>(
-    `/notes/folders/${encodeURIComponent(folder)}`,
+    `/notes/folders?folder=${encodeURIComponent(folder)}`,
     {
       method: 'DELETE',
     }
