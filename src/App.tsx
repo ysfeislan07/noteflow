@@ -13,6 +13,29 @@ import {
 import { resolveInitialWorkspaceKey } from './utils/workspaceKey';
 
 const SORT_PREFS_KEY = 'noteflow_sort_prefs_v1';
+const SIDEBAR_WIDTH_KEY = 'noteflow_sidebar_width_v1';
+const DEFAULT_SIDEBAR_WIDTH = 256;
+export const MIN_SIDEBAR_WIDTH = 200;
+export const MAX_SIDEBAR_WIDTH = 460;
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width));
+}
+
+function loadSidebarWidth(): number {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+    if (raw) {
+      const parsed = Number(raw);
+      if (!Number.isNaN(parsed) && parsed > 0) {
+        return clampSidebarWidth(parsed);
+      }
+    }
+  } catch {
+    // Ignore storage error
+  }
+  return DEFAULT_SIDEBAR_WIDTH;
+}
 
 function loadSortPrefs(): {
   noteSort: NoteSortOption;
@@ -122,6 +145,15 @@ export function App() {
   const [folderSort, setFolderSort] = useState<FolderSortOption>(
     () => loadSortPrefs().folderSort
   );
+  const [sidebarWidth, setSidebarWidth] = useState<number>(loadSidebarWidth);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth));
+    } catch {
+      // Ignore storage error
+    }
+  }, [sidebarWidth]);
 
   useEffect(() => {
     try {
@@ -248,10 +280,12 @@ export function App() {
         folders={folders}
         noteSort={noteSort}
         folderSort={folderSort}
+        sidebarWidth={sidebarWidth}
         isCollapsed={isSidebarCollapsed || isFocusMode}
         onSelectNote={handleSelectNote}
         onChangeNoteSort={setNoteSort}
         onChangeFolderSort={setFolderSort}
+        onResizeSidebar={(w) => setSidebarWidth(clampSidebarWidth(w))}
         onCreateNote={handleCreateNote}
         onDeleteNote={handleDeleteNote}
         onToggleCollapse={() => setIsSidebarCollapsed(true)}

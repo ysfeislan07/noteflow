@@ -31,10 +31,12 @@ interface SidebarProps {
   folders: string[];
   noteSort: NoteSortOption;
   folderSort: FolderSortOption;
+  sidebarWidth: number;
   isCollapsed: boolean;
   onSelectNote: (id: string) => void;
   onChangeNoteSort: (sort: NoteSortOption) => void;
   onChangeFolderSort: (sort: FolderSortOption) => void;
+  onResizeSidebar: (width: number) => void;
   onCreateNote: (folder?: string) => void;
   onDeleteNote: (id: string) => void;
   onToggleCollapse: () => void;
@@ -51,10 +53,12 @@ export function Sidebar({
   folders,
   noteSort,
   folderSort,
+  sidebarWidth,
   isCollapsed,
   onSelectNote,
   onChangeNoteSort,
   onChangeFolderSort,
+  onResizeSidebar,
   onCreateNote,
   onDeleteNote,
   onToggleCollapse,
@@ -64,7 +68,35 @@ export function Sidebar({
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
   const sortMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMouseMove = (e: MouseEvent) => {
+      onResizeSidebar(e.clientX);
+    };
+
+    const onMouseUp = () => {
+      setIsResizing(false);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [isResizing, onResizeSidebar]);
 
   useEffect(() => {
     if (!isSortMenuOpen) return;
@@ -218,7 +250,7 @@ export function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="flex h-full w-full flex-col md:w-64">
+    <div className="flex h-full w-full flex-col">
       {/* Header */}
       <div className="flex min-h-14 shrink-0 items-center justify-between border-b border-[#1F1F24] px-4 pt-[env(safe-area-inset-top)]">
         <div className="flex items-center gap-2">
@@ -507,16 +539,36 @@ export function Sidebar({
             {sidebarContent}
           </motion.aside>
 
-          {/* Desktop Collapsible Sidebar (>= md) */}
+          {/* Desktop Collapsible & Resizable Sidebar (>= md) */}
           <motion.aside
             key="desktop-sidebar"
             initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 256, opacity: 1 }}
+            animate={{ width: sidebarWidth, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden h-full shrink-0 overflow-hidden border-r border-[#1F1F24] bg-[#111114] select-none md:block"
+            transition={
+              isResizing
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="relative hidden h-full shrink-0 overflow-hidden border-r border-[#1F1F24] bg-[#111114] select-none md:block"
           >
             {sidebarContent}
+
+            {/* Drag Resize Handle */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Ubah lebar sidebar"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setIsResizing(true);
+              }}
+              className={`absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize transition-colors ${
+                isResizing
+                  ? 'bg-[#6366F1]/70'
+                  : 'bg-transparent hover:bg-[#6366F1]/40'
+              }`}
+            />
           </motion.aside>
         </>
       )}
