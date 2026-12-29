@@ -56,25 +56,29 @@ function loadSortPrefs(): {
   return { noteSort: 'updated-desc', folderSort: 'alpha-asc' };
 }
 
-function prepareHtmlForGoogleDocs(html: string): string {
+function prepareForDocsAndExcel(html: string): {
+  html: string;
+  plainText: string;
+} {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
 
-  // Convert Tiptap task lists into clean bullet items with Unicode checkboxes
+  // Convert Tiptap task lists into line-by-line <div> items with Unicode checkboxes
   doc.querySelectorAll('ul[data-type="taskList"]').forEach((taskList) => {
-    const cleanList = doc.createElement('ul');
+    const fragment = doc.createDocumentFragment();
     taskList.querySelectorAll(':scope > li').forEach((item) => {
       const checked = item.getAttribute('data-checked') === 'true';
-      const newLi = doc.createElement('li');
       const contentDiv = item.querySelector(':scope > div');
-      const inner = contentDiv ? contentDiv.innerHTML : item.innerHTML;
-      newLi.innerHTML = `${checked ? '☑' : '☐'} ${inner}`;
-      cleanList.appendChild(newLi);
+      const inner = (contentDiv ? contentDiv.innerHTML : item.innerHTML).trim();
+      if (!inner || inner === '<br>') return;
+      const lineDiv = doc.createElement('div');
+      lineDiv.innerHTML = `${checked ? '☑' : '☐'} ${inner}`;
+      fragment.appendChild(lineDiv);
     });
-    taskList.replaceWith(cleanList);
+    taskList.replaceWith(fragment);
   });
 
-  // Unwrap <p> inside <li> so lists don't get extra blank lines in Docs/Sheets
+  // Unwrap <p> inside <li> so lists don't get extra blank lines in Docs/Excel
   doc.querySelectorAll('li > p').forEach((p) => {
     const parent = p.parentElement;
     if (!parent) return;
@@ -84,14 +88,43 @@ function prepareHtmlForGoogleDocs(html: string): string {
     p.remove();
   });
 
-  // Replace <p> with <div> so Google Docs/Sheets don't insert blank-line gaps between paragraphs
+  // Replace <p> with <div> and skip empty paragraphs so rows stay compact
   doc.querySelectorAll('p').forEach((p) => {
+    const textOnly = (p.textContent ?? '').trim();
+    const hasContent = textOnly.length > 0 || p.querySelector('img, code');
+    if (!hasContent) {
+      p.remove();
+      return;
+    }
     const div = doc.createElement('div');
-    div.innerHTML = p.innerHTML.trim() ? p.innerHTML : '<br>';
+    div.innerHTML = p.innerHTML;
     p.replaceWith(div);
   });
 
-  return doc.body.innerHTML;
+  // Build matching line-by-line plain text fallback
+  const lines: string[] = [];
+  Array.from(doc.body.children).forEach((el) => {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'ul') {
+      el.querySelectorAll(':scope > li').forEach((li) => {
+        const text = (li.textContent ?? '').trim();
+        if (text) lines.push(`• ${text}`);
+      });
+    } else if (tag === 'ol') {
+      el.querySelectorAll(':scope > li').forEach((li, idx) => {
+        const text = (li.textContent ?? '').trim();
+        if (text) lines.push(`${idx + 1}. ${text}`);
+      });
+    } else {
+      const text = (el.textContent ?? '').trim();
+      if (text) lines.push(text);
+    }
+  });
+
+  return {
+    html: doc.body.innerHTML,
+    plainText: lines.join('\n'),
+  };
 }
 
 export function App() {
@@ -245,13 +278,11 @@ export function App() {
     showToast('Isi catatan dikosongkan');
   };
 
-  const handleCopyNote = async (note: Note, plainText: string) => {
-    const title = note.title.trim();
-    const docsHtmlBody = prepareHtmlForGoogleDocs(note.content);
-    const htmlContent = title
-      ? `<h1>${title.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</h1>${docsHtmlBody}`
-      : docsHtmlBody;
-    const textContent = title ? `${title}\n\n${plainText}` : plainText;
+  const handleCopyNote = async (note: Note, fallbackPlainText: string) => {
+    const { html: htmlContent, plainText } = prepareForDocsAndExcel(
+      note.content
+    );
+    const textContent = plainText || fallbackPlainText;
 
     try {
       if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
@@ -266,7 +297,7 @@ export function App() {
       } else {
         await navigator.clipboard.writeText(textContent);
       }
-      showToast('Berhasil disalin untuk Google Docs');
+      showToast('Isi catatan disalin per baris untuk Docs/Excel');
     } catch {
       showToast('Gagal menyalin ke clipboard', 'error');
     }
