@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
 
   --color-nf-bg: #0A0A0C;
   --color-nf-surface: #111114;
@@ -24,6 +24,7 @@
     background-color: var(--color-nf-bg);
     color: var(--color-nf-text);
     font-family: var(--font-sans);
+    letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
