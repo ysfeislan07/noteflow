@@ -17,6 +17,7 @@ dist-ssr
 !.env.example
 !backend/.env.example
 .vercel
+backend/database/noteflow_aiven_export.sql
 
 # Editor directories and files
 .vscode/*
@@ -30,3 +31,4 @@ dist-ssr
 *.sw?
 
 .vercel
+backend/database/noteflow_aiven_export.sql

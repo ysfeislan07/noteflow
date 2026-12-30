@@ -25,6 +25,47 @@ const DEFAULT_SIDEBAR_WIDTH = 256;
 export const MIN_SIDEBAR_WIDTH = 200;
 export const MAX_SIDEBAR_WIDTH = 460;
 
+async function copyToClipboard(
+  plainText: string,
+  htmlContent?: string
+): Promise<void> {
+  if (
+    htmlContent &&
+    typeof ClipboardItem !== 'undefined' &&
+    window.isSecureContext &&
+    navigator.clipboard?.write
+  ) {
+    const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
+    const textBlob = new Blob([plainText], { type: 'text/plain' });
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        'text/html': htmlBlob,
+        'text/plain': textBlob,
+      }),
+    ]);
+    return;
+  }
+
+  if (window.isSecureContext && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(plainText);
+    return;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = plainText;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(textarea);
+  if (!ok) {
+    throw new Error('Clipboard copy failed');
+  }
+}
+
 function loadCustomFolders(): string[] {
   try {
     const raw = localStorage.getItem(CUSTOM_FOLDERS_KEY);
@@ -325,7 +366,7 @@ export function App() {
   const handleCopySyncLink = useCallback(
     async (syncUrl: string) => {
       try {
-        await navigator.clipboard.writeText(syncUrl);
+        await copyToClipboard(syncUrl);
         showToast('Link sync berhasil disalin');
       } catch {
         showToast('Gagal menyalin link sync', 'error');
@@ -432,18 +473,7 @@ export function App() {
     }
 
     try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
-        const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
-        const textBlob = new Blob([plainText], { type: 'text/plain' });
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            'text/html': htmlBlob,
-            'text/plain': textBlob,
-          }),
-        ]);
-      } else {
-        await navigator.clipboard.writeText(plainText);
-      }
+      await copyToClipboard(plainText, htmlContent);
       showToast('Checklist belum selesai disalin');
     } catch {
       showToast('Gagal menyalin ke clipboard', 'error');
@@ -457,18 +487,7 @@ export function App() {
     const textContent = plainText || fallbackPlainText;
 
     try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
-        const htmlBlob = new Blob([htmlContent], { type: 'text/html' });
-        const textBlob = new Blob([textContent], { type: 'text/plain' });
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            'text/html': htmlBlob,
-            'text/plain': textBlob,
-          }),
-        ]);
-      } else {
-        await navigator.clipboard.writeText(textContent);
-      }
+      await copyToClipboard(textContent, htmlContent);
       showToast('Isi catatan disalin per baris untuk Docs/Excel');
     } catch {
       showToast('Gagal menyalin ke clipboard', 'error');
